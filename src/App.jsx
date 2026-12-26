@@ -539,10 +539,7 @@ export default function App() {
             <textarea
               rows={4}
               required
-              placeholder={"Paste ingredients (one per line):
-2 lb chicken breast
-1 jar alfredo sauce
-1 box fettuccine"}
+              placeholder={"Paste ingredients (one per line):\n2 lb chicken breast\n1 jar alfredo sauce\n1 box fettuccine"}
               value={pinForm.rawIngredients}
               onChange={(e) => setPinForm((p) => ({ ...p, rawIngredients: e.target.value }))}
               className="w-full px-3 py-2 rounded-lg bg-black/25 border border-white/15 text-xs"
