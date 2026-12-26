@@ -1,5 +1,5 @@
 -- ============================================================================
--- NEATLIST PWA v5 — SUPABASE POSTGRESQL SCHEMA & ROW-LEVEL SECURITY (RLS)
+-- NEATLIST PWA — SUPABASE POSTGRESQL SCHEMA & ROW-LEVEL SECURITY (RLS)
 -- Engineered by NTB Development (NTB Enterprises LLC)
 -- Paste and run this once in your Supabase Dashboard -> SQL Editor.
 -- ============================================================================
@@ -27,3 +27,39 @@ create policy "Users can update their own workspace"
   for update
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- Shared sitewide Community Recipe Book
+create table if not exists public.community_recipes (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid references auth.users(id) on delete set null,
+  author_label text not null default 'NeatList Member',
+  title text not null,
+  meal_type text not null default 'Dinner',
+  prep_minutes integer not null default 15,
+  cook_minutes integer not null default 20,
+  servings integer not null default 4,
+  estimated_cost numeric(10,2) not null default 0,
+  ingredients jsonb not null default '[]'::jsonb,
+  instructions jsonb not null default '[]'::jsonb,
+  source_url text default '',
+  tags jsonb not null default '[]'::jsonb,
+  likes_count integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+alter table public.community_recipes enable row level security;
+
+create policy "Anyone can read community recipes"
+  on public.community_recipes
+  for select
+  using (true);
+
+create policy "Authenticated users can share recipes"
+  on public.community_recipes
+  for insert
+  with check (auth.uid() = author_id);
+
+create policy "Authors can delete their own shared recipes"
+  on public.community_recipes
+  for delete
+  using (auth.uid() = author_id);

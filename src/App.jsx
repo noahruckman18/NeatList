@@ -28,6 +28,9 @@ import {
   ChevronUp,
   LogOut,
   UserCheck,
+  Globe,
+  Share2,
+  BookmarkPlus,
 } from 'lucide-react';
 import {
   THEME_PRESETS,
@@ -157,6 +160,11 @@ export default function App() {
   const [bookSearch, setBookSearch] = useState('');
   const [selectedFolder, setSelectedFolder] = useState('All Recipes');
   const [newFolderName, setNewFolderName] = useState('');
+  const [bookView, setBookView] = useState('mine'); // 'mine' | 'community'
+  const [communityRecipes, setCommunityRecipes] = useState([]);
+  const [communityLoading, setCommunityLoading] = useState(false);
+  const [shareCustomToCommunity, setShareCustomToCommunity] = useState(false);
+  const [sharePinToCommunity, setSharePinToCommunity] = useState(false);
 
   const [autoFillModalOpen, setAutoFillModalOpen] = useState(false);
   const [autoFillBudgetInput, setAutoFillBudgetInput] = useState(state.weeklyBudget || 150);
@@ -348,6 +356,125 @@ export default function App() {
       setShowWelcome(false);
       showToast('Welcome back! Loaded your household & settings.');
     }
+  };
+
+  const fetchCommunityRecipes = async () => {
+    if (!supabase) return;
+    setCommunityLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('community_recipes')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (!error && Array.isArray(data)) {
+        setCommunityRecipes(
+          data.map((row) => ({
+            id: row.id,
+            communityId: row.id,
+            authorId: row.author_id,
+            authorLabel: row.author_label || 'NeatList Member',
+            title: row.title,
+            mealType: row.meal_type || 'Dinner',
+            prepMinutes: row.prep_minutes ?? 15,
+            cookMinutes: row.cook_minutes ?? 20,
+            servings: row.servings ?? 4,
+            estimatedCost: Number(row.estimated_cost || 0),
+            ingredients: row.ingredients || [],
+            instructions: row.instructions || [],
+            sourceUrl: row.source_url || '',
+            tags: row.tags || [],
+            folder: 'Community',
+            isCommunity: true,
+          }))
+        );
+      }
+    } catch (err) {
+      console.warn('Community fetch failed:', err);
+    } finally {
+      setCommunityLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (tab === 'book' && bookView === 'community') {
+      fetchCommunityRecipes();
+    }
+  }, [tab, bookView]);
+
+  const publishRecipeToCommunity = async (recipe) => {
+    if (!supabase || !user) {
+      showToast('Log in to share recipes with the Community.');
+      return null;
+    }
+    try {
+      const { data, error } = await supabase
+        .from('community_recipes')
+        .insert({
+          author_id: user.id,
+          author_label: user.email ? user.email.split('@')[0] : 'NeatList Member',
+          title: recipe.title,
+          meal_type: recipe.mealType || 'Dinner',
+          prep_minutes: Number(recipe.prepMinutes || 15),
+          cook_minutes: Number(recipe.cookMinutes || 20),
+          servings: Number(recipe.servings || 4),
+          estimated_cost: Number(recipe.estimatedCost || 0),
+          ingredients: recipe.ingredients || [],
+          instructions: recipe.instructions || [],
+          source_url: recipe.sourceUrl || '',
+          tags: recipe.tags || [],
+        })
+        .select('id')
+        .single();
+      if (error) throw error;
+      showToast(`Shared "${recipe.title}" to Community!`);
+      fetchCommunityRecipes();
+      return data?.id || null;
+    } catch (err) {
+      showToast(err.message || 'Could not share recipe.');
+      return null;
+    }
+  };
+
+  const unshareRecipeFromCommunity = async (recipe) => {
+    if (!supabase || !user || !recipe.communityId) return;
+    try {
+      const { error } = await supabase
+        .from('community_recipes')
+        .delete()
+        .eq('id', recipe.communityId)
+        .eq('author_id', user.id);
+      if (error) throw error;
+      setState((prev) => ({
+        ...prev,
+        recipes: prev.recipes.map((r) =>
+          r.id === recipe.id ? { ...r, communityId: null, sharedToCommunity: false } : r
+        ),
+      }));
+      showToast(`Removed "${recipe.title}" from Community.`);
+      fetchCommunityRecipes();
+    } catch (err) {
+      showToast(err.message || 'Could not remove shared recipe.');
+    }
+  };
+
+  const addCommunityToMyBook = (recipe) => {
+    const alreadyExists = state.recipes.some(
+      (r) => r.title.toLowerCase() === recipe.title.toLowerCase()
+    );
+    if (alreadyExists) {
+      showToast(`"${recipe.title}" is already in your Recipe Book.`);
+      return;
+    }
+    const copy = {
+      ...recipe,
+      id: `comm-copy-${Date.now()}`,
+      folder: 'Favorites',
+      sharedToCommunity: false,
+      communityId: null,
+    };
+    setState((prev) => ({ ...prev, recipes: [copy, ...prev.recipes] }));
+    showToast(`Added "${recipe.title}" to My Book!`);
   };
 
   const handleLogout = async () => {
@@ -622,7 +749,22 @@ export default function App() {
       instructions: customInstructions.split('\n').map((l) => l.trim()).filter(Boolean),
     };
 
-    if (saveToBook) setState((prev) => ({ ...prev, recipes: [recipeObj, ...prev.recipes] }));
+    if (saveToBook) {
+      setState((prev) => ({ ...prev, recipes: [recipeObj, ...prev.recipes] }));
+      if (shareCustomToCommunity) {
+        publishRecipeToCommunity(recipeObj).then((cid) => {
+          if (cid) {
+            setState((prev) => ({
+              ...prev,
+              recipes: prev.recipes.map((r) =>
+                r.id === recipeObj.id ? { ...r, sharedToCommunity: true, communityId: cid } : r
+              ),
+            }));
+          }
+        });
+      }
+      setShareCustomToCommunity(false);
+    }
     commitMealToPlan(createMealSlot.dayIdx, createMealSlot.slot, recipeObj);
     setSaveCustomPrompt(false);
     setCreateMealSlot(null);
@@ -636,6 +778,19 @@ export default function App() {
     if (!pinForm.rawIngredients.trim()) return;
     const newRecipe = parsePinterestRecipe(pinForm);
     setState((prev) => ({ ...prev, recipes: [newRecipe, ...prev.recipes] }));
+    if (sharePinToCommunity) {
+      publishRecipeToCommunity(newRecipe).then((cid) => {
+        if (cid) {
+          setState((prev) => ({
+            ...prev,
+            recipes: prev.recipes.map((r) =>
+              r.id === newRecipe.id ? { ...r, sharedToCommunity: true, communityId: cid } : r
+            ),
+          }));
+        }
+      });
+    }
+    setSharePinToCommunity(false);
     commitMealToPlan(Number(pinForm.targetDayIdx), pinForm.mealType, newRecipe);
     setPinForm({
       title: '',
@@ -695,6 +850,28 @@ export default function App() {
 
   const setAllDaysExpanded = (val) => {
     setExpandedDays(DAYS_OF_WEEK.reduce((acc, d) => ({ ...acc, [d]: val }), {}));
+  };
+
+  const toggleAllSlotType = (slot) => {
+    const allHaveSlot = state.plan.every((d) => getDaySlots(d).includes(slot));
+    setState((prev) => ({
+      ...prev,
+      plan: prev.plan.map((d) => {
+        const currentSlots = getDaySlots(d);
+        if (allHaveSlot) {
+          return {
+            ...d,
+            activeSlots: currentSlots.filter((s) => s !== slot),
+            meals: { ...d.meals, [slot]: null },
+          };
+        }
+        return {
+          ...d,
+          activeSlots: currentSlots.includes(slot) ? currentSlots : [...currentSlots, slot],
+        };
+      }),
+    }));
+    showToast(allHaveSlot ? `Deselected ${slot} from all days` : `Enabled ${slot} for all days`);
   };
 
   if (showWelcome) {
@@ -863,6 +1040,38 @@ export default function App() {
                   </>
                 )}
               </div>
+            </div>
+
+            {/* Global Meal Slot Select / Deselect All */}
+            <div
+              className={`rounded-2xl p-2.5 border ${borderClass} flex flex-wrap items-center gap-1.5`}
+              style={{ backgroundColor: theme.card }}
+            >
+              <span className={`text-[10px] font-bold uppercase tracking-wider mr-1 ${mutedText}`}>
+                All Days:
+              </span>
+              {MEAL_SLOTS.map((slot) => {
+                const allActive = state.plan.every((d) => getDaySlots(d).includes(slot));
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => toggleAllSlotType(slot)}
+                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition ${
+                      allActive ? '' : 'opacity-50'
+                    }`}
+                    style={{
+                      backgroundColor: allActive ? `${theme.accent}22` : 'transparent',
+                      borderColor: allActive ? theme.accent : 'rgba(148,163,184,0.3)',
+                      color: allActive ? theme.accent : undefined,
+                    }}
+                    title={allActive ? `Deselect ${slot} from all days` : `Select ${slot} for all days`}
+                  >
+                    {allActive ? '✓ ' : '+ '}
+                    {slot}
+                  </button>
+                );
+              })}
             </div>
 
             {plannedMealsCount === 0 && (
@@ -1062,6 +1271,36 @@ export default function App() {
         {/* RECIPE BOOK TAB */}
         {tab === 'book' && (
           <div className="space-y-3">
+            {/* My Book vs Community Toggle Button */}
+            <div
+              className={`p-1 rounded-2xl border ${borderClass} grid grid-cols-2 gap-1`}
+              style={{ backgroundColor: theme.card }}
+            >
+              <button
+                type="button"
+                onClick={() => setBookView('mine')}
+                className="py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition"
+                style={{
+                  backgroundColor: bookView === 'mine' ? theme.accent : 'transparent',
+                  color: bookView === 'mine' ? theme.accentText : undefined,
+                }}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>My Book ({state.recipes.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setBookView('community')}
+                className="py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition"
+                style={{
+                  backgroundColor: bookView === 'community' ? theme.accent : 'transparent',
+                  color: bookView === 'community' ? theme.accentText : undefined,
+                }}
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>Community ({communityRecipes.length})</span>
+              </button>
+            </div>
             <div className="relative">
               <Search className={`w-4 h-4 absolute left-3 top-2.5 ${mutedText}`} />
               <input
@@ -1115,6 +1354,90 @@ export default function App() {
               </button>
             </div>
 
+            {bookView === 'community' ? (
+              <div className="space-y-2.5">
+                <div className="rounded-xl p-2.5 border border-cyan-500/30 bg-cyan-500/10 flex items-center justify-between gap-2 text-[11px]">
+                  <span>
+                    Browse recipes shared by other <strong>NeatList</strong> users. Always verify
+                    ingredients for allergies.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={fetchCommunityRecipes}
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 shrink-0"
+                    title="Refresh Community"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {communityLoading ? (
+                  <p className={`text-center text-xs py-6 ${mutedText}`}>
+                    Loading community recipes...
+                  </p>
+                ) : communityRecipes.length === 0 ? (
+                  <div
+                    className={`rounded-2xl p-6 border border-dashed ${borderClass} text-center space-y-1.5`}
+                    style={{ backgroundColor: theme.card }}
+                  >
+                    <p className="text-xs font-bold">No community recipes shared yet</p>
+                    <p className={`text-[11px] ${mutedText}`}>
+                      Switch to <strong>My Book</strong> and opt in on any recipe to share it
+                      sitewide.
+                    </p>
+                  </div>
+                ) : (
+                  communityRecipes
+                    .filter(
+                      (r) =>
+                        !bookSearch.trim() ||
+                        r.title.toLowerCase().includes(bookSearch.trim().toLowerCase()) ||
+                        r.mealType.toLowerCase().includes(bookSearch.trim().toLowerCase())
+                    )
+                    .map((r) => {
+                      const conflicts = getRecipeConflicts(r, state.household);
+                      return (
+                        <div
+                          key={r.id}
+                          className={`rounded-2xl p-3 border ${borderClass} space-y-2`}
+                          style={{ backgroundColor: theme.card }}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              onClick={() =>
+                                setViewingRecipe({ recipe: r, servings: r.servings || 4 })
+                              }
+                              className="text-left flex-1"
+                            >
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <p className="text-xs font-bold">{r.title}</p>
+                                {conflicts.allergies.length > 0 && (
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold">
+                                    Allergy
+                                  </span>
+                                )}
+                              </div>
+                              <p className={`text-[10px] ${mutedText}`}>
+                                By {r.authorLabel} • {r.mealType} • Prep {r.prepMinutes}m • Est. $
+                                {Number(r.estimatedCost).toFixed(2)}
+                              </p>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => addCommunityToMyBook(r)}
+                              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold"
+                              style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                            >
+                              <BookmarkPlus className="w-3.5 h-3.5" />
+                              <span>Add to My Book</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                )}
+              </div>
+            ) : (
             <div className="space-y-2.5">
               {filteredRecipes.map((r) => {
                 const conflicts = getRecipeConflicts(r, state.household);
@@ -1162,10 +1485,42 @@ export default function App() {
                         ))}
                       </select>
                     </div>
+                    <div className="flex items-center justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (r.sharedToCommunity && r.communityId) {
+                            unshareRecipeFromCommunity(r);
+                          } else {
+                            publishRecipeToCommunity(r).then((cid) => {
+                              if (cid) {
+                                setState((prev) => ({
+                                  ...prev,
+                                  recipes: prev.recipes.map((x) =>
+                                    x.id === r.id
+                                      ? { ...x, sharedToCommunity: true, communityId: cid }
+                                      : x
+                                  ),
+                                }));
+                              }
+                            });
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full border ${
+                          r.sharedToCommunity
+                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                            : borderClass
+                        }`}
+                      >
+                        <Share2 className="w-3 h-3" />
+                        <span>{r.sharedToCommunity ? 'Shared (Opt Out)' : 'Share to Community'}</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })}
             </div>
+            )}
           </div>
         )}
 
@@ -1830,6 +2185,14 @@ export default function App() {
                   placeholder="e.g., Mom's Cheesy Skillet"
                   className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
                 />
+                <label className="flex items-center gap-2 text-[11px] font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={shareCustomToCommunity}
+                    onChange={(e) => setShareCustomToCommunity(e.target.checked)}
+                  />
+                  <span>Also share this recipe to the Community tab (opt-in)</span>
+                </label>
                 <button
                   disabled={!customRecipeName.trim()}
                   onClick={() => handleAddCustomMeal(true)}
@@ -2008,6 +2371,14 @@ export default function App() {
               onChange={(e) => setPinForm((p) => ({ ...p, instructionsText: e.target.value }))}
               className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
             />
+            <label className="flex items-center gap-2 text-[11px] font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={sharePinToCommunity}
+                onChange={(e) => setSharePinToCommunity(e.target.checked)}
+              />
+              <span>Also share this recipe to the Community tab (opt-in)</span>
+            </label>
             <button
               type="submit"
               className="w-full py-2.5 rounded-xl text-xs font-extrabold"
