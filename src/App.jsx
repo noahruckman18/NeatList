@@ -51,6 +51,7 @@ import {
   buildIngredientCatalog,
 } from './services/groceryAdapter';
 import { supabase } from './services/supabaseClient';
+import WelcomePage from './components/WelcomePage';
 
 function TagInput({ label, tags, onChange, placeholder, borderClass, inputBg, accent, accentText }) {
   const [draft, setDraft] = useState('');
@@ -136,6 +137,7 @@ function getDefaultWorkspace() {
 export default function App() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
   const [authEmail, setAuthEmail] = useState('');
@@ -316,9 +318,42 @@ export default function App() {
     }
   };
 
+  const handleWelcomeAuth = async ({ mode, email, password }) => {
+    if (!supabase) throw new Error('Supabase client is not configured.');
+    if (mode === 'signup') {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: window.location.href },
+      });
+      if (error) throw error;
+      if (data?.session?.user) {
+        setUser(data.session.user);
+        await loadCloudWorkspace(data.session.user.id);
+        setShowWelcome(false);
+        showToast('Account created & loaded!');
+      } else {
+        showToast('Account created! Check your email to confirm, then log in.');
+      }
+    } else {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) throw error;
+      if (data?.user) {
+        setUser(data.user);
+        await loadCloudWorkspace(data.user.id);
+      }
+      setShowWelcome(false);
+      showToast('Welcome back! Loaded your household & settings.');
+    }
+  };
+
   const handleLogout = async () => {
     if (supabase) await supabase.auth.signOut();
     setUser(null);
+    setShowWelcome(true);
     showToast('Logged out.');
   };
 
@@ -661,6 +696,18 @@ export default function App() {
   const setAllDaysExpanded = (val) => {
     setExpandedDays(DAYS_OF_WEEK.reduce((acc, d) => ({ ...acc, [d]: val }), {}));
   };
+
+  if (showWelcome) {
+    return (
+      <WelcomePage
+        theme={theme}
+        user={user}
+        supabaseReady={Boolean(supabase)}
+        onEnterApp={() => setShowWelcome(false)}
+        onAuthSuccess={handleWelcomeAuth}
+      />
+    );
+  }
 
   return (
     <div

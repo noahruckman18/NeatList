@@ -1,8 +1,11 @@
-# NeatList PWA (v5.0)
+# NeatList PWA (v6.0)
 
 Mobile-first **Family Meal Planner, Recipe Book & Grocery Cart Sync** app built by **NTB Development** (a division of **NTB Enterprises LLC**).
 
-## What's New in v5.0
+## What's New in v6.0
+- **Dedicated Welcome Page on Launch:** Starts on a branded NTB Development Welcome screen where users can **Log In**, **Create an Account**, or **Continue in Local Guest Mode** before entering the workspace. Logging in loads their saved family member names, tags, recipes, budget, and custom color theme from Supabase.
+
+## Previous Features (v5.0)
 - **Supabase Cloud Auth (Sign Up / Log In / Log Out):** Wired directly to your Supabase project (`https://qsudzimahgzeamahewkw.supabase.co`) with Row-Level Security so each user's settings, family profiles, custom recipes, folders, and weekly plan sync across devices.
 - **Oval Pill Tag Inputs on Family Members:** Inside **Add / Edit Family Member**, type a tag and press **Enter** (or tap `+`) for **Allergies**, **Dislikes**, and **Favorites** — displayed everywhere as sleek oval pill tags.
 - **Collapsible Day Menus + Expand / Collapse All:** Click any day header (Monday–Sunday) to expand or collapse it, with **Expand All** and **Collapse All** controls right at the top of the `Plan` tab.
