@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Calendar,
   ShoppingCart,
@@ -20,11 +20,14 @@ import {
   Search,
   Trash2,
   Edit3,
-  Clock,
   Sparkles,
   AlertTriangle,
   Wand2,
   Minus,
+  ChevronDown,
+  ChevronUp,
+  LogOut,
+  UserCheck,
 } from 'lucide-react';
 import {
   THEME_PRESETS,
@@ -47,50 +50,125 @@ import {
   getRecipeScaledCost,
   buildIngredientCatalog,
 } from './services/groceryAdapter';
+import { supabase } from './services/supabaseClient';
+
+function TagInput({ label, tags, onChange, placeholder, borderClass, inputBg, accent, accentText }) {
+  const [draft, setDraft] = useState('');
+
+  const addTag = () => {
+    const val = draft.trim();
+    if (!val) return;
+    if (!tags.some((t) => t.toLowerCase() === val.toLowerCase())) {
+      onChange([...tags, val]);
+    }
+    setDraft('');
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <label className="block text-[11px] font-bold">{label}</label>
+      <div className="flex flex-wrap gap-1.5 min-h-[28px]">
+        {tags.length === 0 ? (
+          <span className="text-[10px] opacity-50 italic">No tags added yet</span>
+        ) : (
+          tags.map((tag) => (
+            <span
+              key={tag}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-white/15"
+              style={{ backgroundColor: `${accent}25`, color: accent }}
+            >
+              {tag}
+              <button
+                type="button"
+                onClick={() => onChange(tags.filter((t) => t !== tag))}
+                className="hover:opacity-70"
+                aria-label={`Remove ${tag}`}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))
+        )}
+      </div>
+      <div className="flex gap-1.5">
+        <input
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              addTag();
+            }
+          }}
+          placeholder={placeholder}
+          className={`flex-1 px-3 py-1.5 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+        />
+        <button
+          type="button"
+          onClick={addTag}
+          className="px-3 py-1.5 rounded-xl text-xs font-extrabold"
+          style={{ backgroundColor: accent, color: accentText }}
+        >
+          + Add
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function getDefaultWorkspace() {
+  return {
+    themeId: 'ntb-dev',
+    weeklyBudget: 150,
+    snapOnly: true,
+    store: 'Pay Less / Kroger',
+    household: INITIAL_HOUSEHOLD,
+    recipes: RECIPE_POOL,
+    folders: DEFAULT_FOLDERS,
+    plan: createEmptyPlan(DAYS_OF_WEEK),
+    checkedItems: {},
+    storeBrandMap: {},
+    pantryMap: {},
+  };
+}
 
 export default function App() {
-  const [state, setState] = useState(() =>
-    loadState({
-      themeId: 'ntb-dev',
-      weeklyBudget: 150,
-      snapOnly: true,
-      store: 'Pay Less / Kroger',
-      activeSlots: ['Breakfast', 'Lunch', 'Dinner', 'Snack'],
-      household: INITIAL_HOUSEHOLD,
-      recipes: RECIPE_POOL,
-      folders: DEFAULT_FOLDERS,
-      plan: createEmptyPlan(DAYS_OF_WEEK),
-      checkedItems: {},
-      storeBrandMap: {},
-      pantryMap: {},
-    })
-  );
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const [state, setState] = useState(() => loadState(getDefaultWorkspace()));
+  const syncTimerRef = useRef(null);
 
   const [tab, setTab] = useState('plan');
   const [toast, setToast] = useState('');
+  const [expandedDays, setExpandedDays] = useState(() =>
+    DAYS_OF_WEEK.reduce((acc, d) => ({ ...acc, [d]: true }), {})
+  );
+
   const [bookSearch, setBookSearch] = useState('');
   const [selectedFolder, setSelectedFolder] = useState('All Recipes');
   const [newFolderName, setNewFolderName] = useState('');
 
-  // Auto-Fill Budget Prompt Modal
   const [autoFillModalOpen, setAutoFillModalOpen] = useState(false);
   const [autoFillBudgetInput, setAutoFillBudgetInput] = useState(state.weeklyBudget || 150);
-
-  // Over-Budget Warning Modal
   const [budgetWarning, setBudgetWarning] = useState(null);
 
-  // Create a List / Add Meal Modal
-  const [createMealSlot, setCreateMealSlot] = useState(null); // { dayIdx, slot }
+  const [createMealSlot, setCreateMealSlot] = useState(null);
   const [ingredientSearch, setIngredientSearch] = useState('');
   const [customIngs, setCustomIngs] = useState([]);
   const [customInstructions, setCustomInstructions] = useState('');
   const [saveCustomPrompt, setSaveCustomPrompt] = useState(false);
   const [customRecipeName, setCustomRecipeName] = useState('');
 
-  // Full Clickable Recipe Detail Modal
-  const [viewingRecipe, setViewingRecipe] = useState(null); // { recipe, dayIdx?, slot?, servings }
+  const [viewingRecipe, setViewingRecipe] = useState(null);
 
-  // Pinterest Import Modal
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinForm, setPinForm] = useState({
     title: '',
@@ -103,15 +181,14 @@ export default function App() {
     instructionsText: '',
   });
 
-  // Family Member Modal
   const [memberModalOpen, setMemberModalOpen] = useState(false);
   const [memberForm, setMemberForm] = useState({
     id: null,
     name: '',
     role: 'Kid',
-    allergies: '',
-    dislikes: '',
-    favorites: '',
+    allergies: [],
+    dislikes: [],
+    favorites: [],
     spiceTolerance: 'None',
   });
 
@@ -121,7 +198,78 @@ export default function App() {
   const borderClass = isLight ? 'border-slate-200' : 'border-white/10';
   const inputBg = isLight ? 'bg-white text-slate-900' : 'bg-[#0B1626] text-slate-100';
 
-  // Sync html dark/light class for native dropdown contrast
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2800);
+  };
+
+  // Load Supabase Auth session on mount
+  useEffect(() => {
+    if (!supabase) {
+      setAuthReady(true);
+      return;
+    }
+    supabase.auth.getSession().then(({ data }) => {
+      const currentUser = data?.session?.user || null;
+      setUser(currentUser);
+      if (currentUser) {
+        loadCloudWorkspace(currentUser.id);
+      }
+      setAuthReady(true);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const u = session?.user || null;
+      setUser(u);
+      if (u) {
+        loadCloudWorkspace(u.id);
+      }
+    });
+
+    return () => {
+      listener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  const loadCloudWorkspace = async (userId) => {
+    if (!supabase) return;
+    try {
+      const { data, error } = await supabase
+        .from('user_workspaces')
+        .select('data')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (!error && data?.data && Object.keys(data.data).length > 0) {
+        setState((prev) => ({ ...prev, ...data.data }));
+        showToast('Synced your saved account data!');
+      }
+    } catch (err) {
+      console.warn('Cloud load error:', err);
+    }
+  };
+
+  // Save to localStorage immediately + debounce sync to Supabase if logged in
+  useEffect(() => {
+    saveState(state);
+    if (!supabase || !user) return;
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(async () => {
+      try {
+        await supabase.from('user_workspaces').upsert(
+          {
+            user_id: user.id,
+            data: state,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        );
+      } catch (err) {
+        console.warn('Cloud save error:', err);
+      }
+    }, 900);
+  }, [state, user]);
+
   useEffect(() => {
     const root = document.documentElement;
     if (isLight) {
@@ -133,26 +281,60 @@ export default function App() {
     }
   }, [isLight]);
 
-  useEffect(() => {
-    saveState(state);
-  }, [state]);
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    if (!supabase) {
+      setAuthError('Supabase client is not configured.');
+      return;
+    }
+    setAuthError('');
+    setAuthLoading(true);
+    try {
+      if (authMode === 'signup') {
+        const { error } = await supabase.auth.signUp({
+          email: authEmail.trim(),
+          password: authPassword,
+          options: { emailRedirectTo: window.location.href },
+        });
+        if (error) throw error;
+        showToast('Account created! Check your email to confirm (or log in).');
+        setAuthModalOpen(false);
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: authEmail.trim(),
+          password: authPassword,
+        });
+        if (error) throw error;
+        showToast('Logged in successfully!');
+        setAuthModalOpen(false);
+      }
+      setAuthPassword('');
+    } catch (err) {
+      setAuthError(err.message || 'Authentication failed.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
 
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 2800);
+  const handleLogout = async () => {
+    if (supabase) await supabase.auth.signOut();
+    setUser(null);
+    showToast('Logged out.');
   };
 
   const ingredientCatalog = useMemo(() => buildIngredientCatalog(state.recipes), [state.recipes]);
 
-  // Consolidate grocery list STRICTLY from currently active meals (clears orphaned items automatically)
+  const getDaySlots = (dayObj) =>
+    Array.isArray(dayObj.activeSlots) ? dayObj.activeSlots : MEAL_SLOTS;
+
   const cartItems = useMemo(() => {
     const map = {};
     state.plan.forEach((dayObj) => {
-      state.activeSlots.forEach((slot) => {
+      const slots = getDaySlots(dayObj);
+      slots.forEach((slot) => {
         const meal = dayObj.meals[slot];
         if (!meal) return;
-        const baseServ = Number(meal.servings || 4);
-        const factor = baseServ / 4;
+        const factor = Number(meal.servings || 4) / 4;
         (meal.ingredients || []).forEach((ing) => {
           const key = ing.name.toLowerCase();
           if (!map[key]) {
@@ -172,7 +354,7 @@ export default function App() {
       });
     });
     return Object.values(map);
-  }, [state.plan, state.activeSlots, state.checkedItems, state.storeBrandMap, state.pantryMap]);
+  }, [state.plan, state.checkedItems, state.storeBrandMap, state.pantryMap]);
 
   const summary = useMemo(
     () => computeCartSummary(cartItems, state.snapOnly),
@@ -182,12 +364,12 @@ export default function App() {
   const plannedMealsCount = useMemo(() => {
     let count = 0;
     state.plan.forEach((d) => {
-      state.activeSlots.forEach((s) => {
+      getDaySlots(d).forEach((s) => {
         if (d.meals[s]) count += 1;
       });
     });
     return count;
-  }, [state.plan, state.activeSlots]);
+  }, [state.plan]);
 
   const budgetPct = Math.min(
     100,
@@ -198,9 +380,7 @@ export default function App() {
   const getDinnerIdsOnPlan = (excludeDayIdx = -1) => {
     const ids = new Set();
     state.plan.forEach((d, idx) => {
-      if (idx !== excludeDayIdx && d.meals.Dinner?.id) {
-        ids.add(d.meals.Dinner.id);
-      }
+      if (idx !== excludeDayIdx && d.meals.Dinner?.id) ids.add(d.meals.Dinner.id);
     });
     return ids;
   };
@@ -236,11 +416,36 @@ export default function App() {
 
     setState((prev) => ({
       ...prev,
-      plan: prev.plan.map((d, i) =>
-        i === dayIdx ? { ...d, meals: { ...d.meals, [slot]: recipe } } : d
-      ),
+      plan: prev.plan.map((d, i) => {
+        if (i !== dayIdx) return d;
+        const currentSlots = getDaySlots(d);
+        const nextSlots = currentSlots.includes(slot) ? currentSlots : [...currentSlots, slot];
+        return {
+          ...d,
+          activeSlots: nextSlots,
+          meals: { ...d.meals, [slot]: recipe },
+        };
+      }),
     }));
     showToast(`Added "${recipe.title}" to ${DAYS_OF_WEEK[dayIdx]} ${slot}`);
+  };
+
+  const toggleDaySlot = (dayIdx, slot) => {
+    setState((prev) => ({
+      ...prev,
+      plan: prev.plan.map((d, i) => {
+        if (i !== dayIdx) return d;
+        const currentSlots = getDaySlots(d);
+        const exists = currentSlots.includes(slot);
+        return {
+          ...d,
+          activeSlots: exists
+            ? currentSlots.filter((s) => s !== slot)
+            : [...currentSlots, slot],
+          meals: exists ? { ...d.meals, [slot]: null } : d.meals,
+        };
+      }),
+    }));
   };
 
   const removeMealFromPlan = (dayIdx, slot) => {
@@ -258,10 +463,8 @@ export default function App() {
     const candidates = state.recipes.filter((r) => {
       if (r.mealType !== slot) return false;
       if (slot === 'Dinner' && usedDinners.has(r.id)) return false;
-      const conflicts = getRecipeConflicts(r, state.household);
-      return conflicts.allergies.length === 0;
+      return getRecipeConflicts(r, state.household).allergies.length === 0;
     });
-
     if (!candidates.length) {
       showToast(`No allergy-safe unused ${slot.toLowerCase()} recipes found.`);
       return;
@@ -276,8 +479,9 @@ export default function App() {
     let runningCost = 0;
 
     const nextPlan = state.plan.map((dayObj) => {
+      const slots = getDaySlots(dayObj);
       if (dayObj.locked) {
-        state.activeSlots.forEach((slot) => {
+        slots.forEach((slot) => {
           if (dayObj.meals[slot]) {
             runningCost += getRecipeScaledCost(dayObj.meals[slot], dayObj.meals[slot].servings || 4);
             if (slot === 'Dinner') usedDinners.add(dayObj.meals[slot].id);
@@ -287,7 +491,7 @@ export default function App() {
       }
 
       const nextMeals = { ...dayObj.meals };
-      state.activeSlots.forEach((slot) => {
+      slots.forEach((slot) => {
         const pool = state.recipes
           .filter((r) => {
             if (r.mealType !== slot) return false;
@@ -300,7 +504,6 @@ export default function App() {
           nextMeals[slot] = null;
           return;
         }
-
         const remaining = budget - runningCost;
         const fitting = pool.filter((r) => r.estimatedCost <= remaining);
         const chosen = fitting.length
@@ -319,11 +522,7 @@ export default function App() {
       return { ...dayObj, meals: nextMeals };
     });
 
-    setState((prev) => ({
-      ...prev,
-      weeklyBudget: budget,
-      plan: nextPlan,
-    }));
+    setState((prev) => ({ ...prev, weeklyBudget: budget, plan: nextPlan }));
     setAutoFillModalOpen(false);
     showToast(`Auto-filled week targeting $${budget.toFixed(0)}!`);
   };
@@ -336,8 +535,9 @@ export default function App() {
 
     const nextPlan = state.plan.map((d) => {
       if (d.locked) return d;
+      const slots = getDaySlots(d);
       const nextMeals = { Breakfast: null, Lunch: null, Dinner: null, Snack: null };
-      state.activeSlots.forEach((slot) => {
+      slots.forEach((slot) => {
         const pool = state.recipes.filter((r) => {
           if (r.mealType !== slot) return false;
           if (slot === 'Dinner' && usedDinners.has(r.id)) return false;
@@ -357,28 +557,8 @@ export default function App() {
   };
 
   const clearEntireList = () => {
-    setState((prev) => ({
-      ...prev,
-      plan: createEmptyPlan(DAYS_OF_WEEK),
-      checkedItems: {},
-    }));
+    setState((prev) => ({ ...prev, plan: createEmptyPlan(DAYS_OF_WEEK), checkedItems: {} }));
     showToast('Cleared list & grocery cart.');
-  };
-
-  const toggleSlot = (slot) => {
-    setState((prev) => {
-      const exists = prev.activeSlots.includes(slot);
-      if (exists && prev.activeSlots.length === 1) {
-        showToast('Keep at least one meal slot selected.');
-        return prev;
-      }
-      return {
-        ...prev,
-        activeSlots: exists
-          ? prev.activeSlots.filter((s) => s !== slot)
-          : [...prev.activeSlots, slot],
-      };
-    });
   };
 
   const handleAddCustomMeal = (saveToBook = false) => {
@@ -404,15 +584,10 @@ export default function App() {
       sourceUrl: '',
       folder: 'Favorites',
       ingredients: customIngs,
-      instructions: customInstructions
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean),
+      instructions: customInstructions.split('\n').map((l) => l.trim()).filter(Boolean),
     };
 
-    if (saveToBook) {
-      setState((prev) => ({ ...prev, recipes: [recipeObj, ...prev.recipes] }));
-    }
+    if (saveToBook) setState((prev) => ({ ...prev, recipes: [recipeObj, ...prev.recipes] }));
     commitMealToPlan(createMealSlot.dayIdx, createMealSlot.slot, recipeObj);
     setSaveCustomPrompt(false);
     setCreateMealSlot(null);
@@ -446,9 +621,9 @@ export default function App() {
       id: memberForm.id || `m-${Date.now()}`,
       name: memberForm.name.trim() || 'Family Member',
       role: memberForm.role,
-      allergies: memberForm.allergies.split(',').map((s) => s.trim()).filter(Boolean),
-      dislikes: memberForm.dislikes.split(',').map((s) => s.trim()).filter(Boolean),
-      favorites: memberForm.favorites.split(',').map((s) => s.trim()).filter(Boolean),
+      allergies: memberForm.allergies,
+      dislikes: memberForm.dislikes,
+      favorites: memberForm.favorites,
       spiceTolerance: memberForm.spiceTolerance,
     };
     setState((prev) => ({
@@ -467,7 +642,7 @@ export default function App() {
         selectedFolder === 'All Recipes' ||
         r.folder === selectedFolder ||
         (selectedFolder === 'Budget Meals' && r.budgetFriendly) ||
-        (selectedFolder === 'Quick Weeknights' && (r.prepMinutes + (r.cookMinutes || 0)) <= 25);
+        (selectedFolder === 'Quick Weeknights' && r.prepMinutes + (r.cookMinutes || 0) <= 25);
       const q = bookSearch.trim().toLowerCase();
       const matchSearch =
         !q ||
@@ -483,13 +658,14 @@ export default function App() {
     return ingredientCatalog.filter((i) => !q || i.name.toLowerCase().includes(q)).slice(0, 18);
   }, [ingredientCatalog, ingredientSearch]);
 
+  const setAllDaysExpanded = (val) => {
+    setExpandedDays(DAYS_OF_WEEK.reduce((acc, d) => ({ ...acc, [d]: val }), {}));
+  };
+
   return (
     <div
       className="min-h-screen pb-24 transition-colors"
-      style={{
-        backgroundColor: theme.bg,
-        color: isLight ? '#0F172A' : '#F8FAFC',
-      }}
+      style={{ backgroundColor: theme.bg, color: isLight ? '#0F172A' : '#F8FAFC' }}
     >
       {/* Top Header */}
       <header
@@ -508,27 +684,47 @@ export default function App() {
               <div>
                 <h1 className="text-base font-extrabold tracking-tight leading-none">NeatList</h1>
                 <p className={`text-[11px] mt-0.5 ${mutedText}`}>
-                  {plannedMealsCount} meal{plannedMealsCount !== 1 ? 's' : ''} planned • {state.household.length} people
+                  {plannedMealsCount} meal{plannedMealsCount !== 1 ? 's' : ''} •{' '}
+                  {user ? 'Cloud Sync On' : 'Local Mode'}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
+              {user ? (
+                <button
+                  onClick={() => setTab('settings')}
+                  className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                >
+                  <UserCheck className="w-3 h-3" /> Account
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    setAuthMode('login');
+                    setAuthError('');
+                    setAuthModalOpen(true);
+                  }}
+                  className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-full border ${borderClass}`}
+                >
+                  Log In
+                </button>
+              )}
               <button
                 onClick={() => setPinModalOpen(true)}
-                className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-rose-600 text-white"
+                className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-full bg-rose-600 text-white"
               >
-                <Plus className="w-3.5 h-3.5" /> Pinterest
+                <Plus className="w-3 h-3" /> Pin
               </button>
               <button
                 onClick={() => setState((p) => ({ ...p, snapOnly: !p.snapOnly }))}
-                className="text-[11px] font-bold px-2.5 py-1.5 rounded-full border"
+                className="text-[10px] font-bold px-2.5 py-1.5 rounded-full border"
                 style={{
                   backgroundColor: state.snapOnly ? theme.accent : 'transparent',
                   color: state.snapOnly ? theme.accentText : theme.accent,
                   borderColor: theme.accent,
                 }}
               >
-                {state.snapOnly ? 'SNAP ON' : 'SNAP OFF'}
+                {state.snapOnly ? 'SNAP' : 'ALL'}
               </button>
             </div>
           </div>
@@ -561,218 +757,257 @@ export default function App() {
       </header>
 
       <main className="px-4 py-4 max-w-lg mx-auto space-y-4">
-        {/* Disclaimer */}
         <div className="rounded-2xl p-3 border border-amber-500/30 bg-amber-500/10 flex items-start gap-2.5 text-[11px]">
           <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <span>
-            Always verify ingredient labels for allergies and final SNAP/EBT eligibility tags inside
-            your grocery store app before pickup.
+            Always verify ingredient labels for allergies and final SNAP/EBT tags inside your
+            grocery store app before pickup.
           </span>
         </div>
 
         {/* PLAN TAB */}
         {tab === 'plan' && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div
-              className={`rounded-2xl p-3 border ${borderClass} space-y-2.5`}
+              className={`rounded-2xl p-3 border ${borderClass} flex flex-wrap items-center justify-between gap-2`}
               style={{ backgroundColor: theme.card }}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-                  Meal Slots on List
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => {
-                      setAutoFillBudgetInput(state.weeklyBudget || 150);
-                      setAutoFillModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg"
-                    style={{ backgroundColor: theme.accent, color: theme.accentText }}
-                  >
-                    <Wand2 className="w-3 h-3" /> Auto-Fill
-                  </button>
-                  {plannedMealsCount > 0 && (
-                    <>
-                      <button
-                        onClick={rerollUnlocked}
-                        className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg border ${borderClass}`}
-                        title="Re-roll unlocked days"
-                      >
-                        <RefreshCw className="w-3 h-3" />
-                      </button>
-                      <button
-                        onClick={clearEntireList}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg border border-rose-500/40 text-rose-400"
-                        title="Clear entire list"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </>
-                  )}
-                </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => setAllDaysExpanded(true)}
+                  className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border ${borderClass}`}
+                >
+                  Expand All
+                </button>
+                <button
+                  onClick={() => setAllDaysExpanded(false)}
+                  className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border ${borderClass}`}
+                >
+                  Collapse All
+                </button>
               </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {MEAL_SLOTS.map((slot) => {
-                  const active = state.activeSlots.includes(slot);
-                  return (
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => {
+                    setAutoFillBudgetInput(state.weeklyBudget || 150);
+                    setAutoFillModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-lg"
+                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                >
+                  <Wand2 className="w-3 h-3" /> Auto-Fill
+                </button>
+                {plannedMealsCount > 0 && (
+                  <>
                     <button
-                      key={slot}
-                      onClick={() => toggleSlot(slot)}
-                      className={`text-[11px] font-bold px-3 py-1 rounded-full border ${
-                        active ? '' : 'opacity-50'
-                      }`}
-                      style={{
-                        backgroundColor: active ? `${theme.accent}22` : 'transparent',
-                        borderColor: active ? theme.accent : 'rgba(148,163,184,0.3)',
-                        color: active ? theme.accent : undefined,
-                      }}
+                      onClick={rerollUnlocked}
+                      className={`p-1.5 rounded-lg border ${borderClass}`}
+                      title="Re-roll unlocked days"
                     >
-                      {active ? '✓ ' : ''}
-                      {slot}
+                      <RefreshCw className="w-3.5 h-3.5" />
                     </button>
-                  );
-                })}
+                    <button
+                      onClick={clearEntireList}
+                      className="p-1.5 rounded-lg border border-rose-500/40 text-rose-400"
+                      title="Clear list"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
             {plannedMealsCount === 0 && (
               <div
-                className={`rounded-2xl p-6 border border-dashed ${borderClass} text-center space-y-2.5`}
+                className={`rounded-2xl p-5 border border-dashed ${borderClass} text-center space-y-1.5`}
                 style={{ backgroundColor: theme.card }}
               >
                 <p className="font-extrabold text-sm">Your weekly list is empty (0 meals)</p>
                 <p className={`text-xs ${mutedText}`}>
-                  Tap <strong>+ Create / Add</strong> on any day below to build a custom meal or
-                  generate an allergy-safe idea, or tap <strong>Auto-Fill</strong> to build a week
-                  close to your budget.
+                  Expand any day to toggle meal slots, create a custom meal, generate an idea, or
+                  tap <strong>Auto-Fill</strong>.
                 </p>
               </div>
             )}
 
-            <div className="space-y-3">
-              {state.plan.map((dayObj, dayIdx) => (
-                <div
-                  key={dayObj.day}
-                  className={`rounded-2xl p-3.5 border ${borderClass} space-y-2.5`}
-                  style={{ backgroundColor: theme.card }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className="text-xs font-extrabold uppercase tracking-wider"
-                      style={{ color: theme.accent }}
-                    >
-                      {dayObj.day}
-                    </span>
-                    <button
-                      onClick={() =>
-                        setState((prev) => ({
-                          ...prev,
-                          plan: prev.plan.map((d, i) =>
-                            i === dayIdx ? { ...d, locked: !d.locked } : d
-                          ),
-                        }))
-                      }
-                      className="p-1.5 rounded-lg hover:bg-white/10"
-                    >
-                      {dayObj.locked ? (
-                        <Lock className="w-4 h-4" style={{ color: theme.accent }} />
-                      ) : (
-                        <Unlock className={`w-4 h-4 ${mutedText}`} />
-                      )}
-                    </button>
-                  </div>
-
-                  <div className="space-y-2">
-                    {state.activeSlots.map((slot) => {
-                      const meal = dayObj.meals[slot];
-                      if (!meal) {
-                        return (
-                          <div
-                            key={slot}
-                            className={`p-2.5 rounded-xl border border-dashed ${borderClass} flex items-center justify-between gap-2`}
-                          >
-                            <span className={`text-[11px] font-bold uppercase ${mutedText}`}>
-                              {slot}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                onClick={() => generateIdeaForSlot(dayIdx, slot)}
-                                className="text-[10px] font-bold px-2.5 py-1 rounded-lg border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/10"
-                              >
-                                Generate Idea
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setCreateMealSlot({ dayIdx, slot });
-                                  setCustomIngs([]);
-                                  setCustomInstructions('');
-                                  setIngredientSearch('');
-                                }}
-                                className="text-[10px] font-bold px-2.5 py-1 rounded-lg"
-                                style={{ backgroundColor: theme.accent, color: theme.accentText }}
-                              >
-                                + Create
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      }
-
-                      const conflicts = getRecipeConflicts(meal, state.household);
-                      return (
-                        <div
-                          key={slot}
-                          className={`p-2.5 rounded-xl border ${borderClass} flex items-start justify-between gap-2`}
-                          style={{
-                            backgroundColor: isLight
-                              ? 'rgba(241,245,249,0.8)'
-                              : 'rgba(8,16,28,0.45)',
-                          }}
+            <div className="space-y-2.5">
+              {state.plan.map((dayObj, dayIdx) => {
+                const isExpanded = Boolean(expandedDays[dayObj.day]);
+                const daySlots = getDaySlots(dayObj);
+                const filledCount = daySlots.filter((s) => dayObj.meals[s]).length;
+                return (
+                  <div
+                    key={dayObj.day}
+                    className={`rounded-2xl border ${borderClass} overflow-hidden`}
+                    style={{ backgroundColor: theme.card }}
+                  >
+                    <div className="px-3.5 py-3 flex items-center justify-between gap-2">
+                      <button
+                        onClick={() =>
+                          setExpandedDays((p) => ({ ...p, [dayObj.day]: !p[dayObj.day] }))
+                        }
+                        className="flex-1 flex items-center gap-2 text-left"
+                      >
+                        {isExpanded ? (
+                          <ChevronUp className="w-4 h-4 opacity-70" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 opacity-70" />
+                        )}
+                        <span
+                          className="text-xs font-extrabold uppercase tracking-wider"
+                          style={{ color: theme.accent }}
                         >
-                          <button
-                            onClick={() =>
-                              setViewingRecipe({
-                                recipe: meal,
-                                dayIdx,
-                                slot,
-                                servings: meal.servings || 4,
-                              })
-                            }
-                            className="text-left flex-1 space-y-0.5"
-                          >
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className={`text-[10px] font-bold uppercase ${mutedText}`}>
+                          {dayObj.day}
+                        </span>
+                        <span className={`text-[10px] ${mutedText}`}>
+                          ({filledCount}/{daySlots.length} planned)
+                        </span>
+                      </button>
+                      <button
+                        onClick={() =>
+                          setState((prev) => ({
+                            ...prev,
+                            plan: prev.plan.map((d, i) =>
+                              i === dayIdx ? { ...d, locked: !d.locked } : d
+                            ),
+                          }))
+                        }
+                        className="p-1.5 rounded-lg hover:bg-white/10"
+                      >
+                        {dayObj.locked ? (
+                          <Lock className="w-4 h-4" style={{ color: theme.accent }} />
+                        ) : (
+                          <Unlock className={`w-4 h-4 ${mutedText}`} />
+                        )}
+                      </button>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="px-3.5 pb-3.5 space-y-2.5 border-t border-white/5 pt-2.5">
+                        {/* Per-Day Meal Slot Toggles */}
+                        <div className="flex flex-wrap gap-1.5">
+                          {MEAL_SLOTS.map((slot) => {
+                            const active = daySlots.includes(slot);
+                            return (
+                              <button
+                                key={slot}
+                                onClick={() => toggleDaySlot(dayIdx, slot)}
+                                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border transition ${
+                                  active ? '' : 'opacity-45'
+                                }`}
+                                style={{
+                                  backgroundColor: active ? `${theme.accent}22` : 'transparent',
+                                  borderColor: active ? theme.accent : 'rgba(148,163,184,0.3)',
+                                  color: active ? theme.accent : undefined,
+                                }}
+                              >
+                                {active ? '✓ ' : '+ '}
                                 {slot}
-                              </span>
-                              {conflicts.allergies.length > 0 && (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold inline-flex items-center gap-0.5">
-                                  <AlertTriangle className="w-2.5 h-2.5" /> Allergy
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs font-bold leading-snug">{meal.title}</p>
-                            <p className={`text-[10px] ${mutedText}`}>
-                              Serves {meal.servings || 4} • Prep {meal.prepMinutes}m • Cook{' '}
-                              {meal.cookMinutes || 0}m • Est. $
-                              {getRecipeScaledCost(meal, meal.servings || 4).toFixed(2)}
-                            </p>
-                          </button>
-                          <button
-                            onClick={() => removeMealFromPlan(dayIdx, slot)}
-                            className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/20"
-                            title="Remove meal"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                              </button>
+                            );
+                          })}
                         </div>
-                      );
-                    })}
+
+                        {daySlots.length === 0 ? (
+                          <p className={`text-[11px] italic ${mutedText}`}>
+                            No meal slots active for {dayObj.day}. Tap a pill above to add one.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {daySlots.map((slot) => {
+                              const meal = dayObj.meals[slot];
+                              if (!meal) {
+                                return (
+                                  <div
+                                    key={slot}
+                                    className={`p-2.5 rounded-xl border border-dashed ${borderClass} flex items-center justify-between gap-2`}
+                                  >
+                                    <span className={`text-[11px] font-bold uppercase ${mutedText}`}>
+                                      {slot}
+                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        onClick={() => generateIdeaForSlot(dayIdx, slot)}
+                                        className="text-[10px] font-bold px-2.5 py-1 rounded-lg border border-cyan-500/40 text-cyan-400"
+                                      >
+                                        Generate Idea
+                                      </button>
+                                      <button
+                                        onClick={() => {
+                                          setCreateMealSlot({ dayIdx, slot });
+                                          setCustomIngs([]);
+                                          setCustomInstructions('');
+                                          setIngredientSearch('');
+                                        }}
+                                        className="text-[10px] font-bold px-2.5 py-1 rounded-lg"
+                                        style={{
+                                          backgroundColor: theme.accent,
+                                          color: theme.accentText,
+                                        }}
+                                      >
+                                        + Create
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              }
+
+                              const conflicts = getRecipeConflicts(meal, state.household);
+                              return (
+                                <div
+                                  key={slot}
+                                  className={`p-2.5 rounded-xl border ${borderClass} flex items-start justify-between gap-2`}
+                                  style={{
+                                    backgroundColor: isLight
+                                      ? 'rgba(241,245,249,0.8)'
+                                      : 'rgba(8,16,28,0.45)',
+                                  }}
+                                >
+                                  <button
+                                    onClick={() =>
+                                      setViewingRecipe({
+                                        recipe: meal,
+                                        dayIdx,
+                                        slot,
+                                        servings: meal.servings || 4,
+                                      })
+                                    }
+                                    className="text-left flex-1 space-y-0.5"
+                                  >
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className={`text-[10px] font-bold uppercase ${mutedText}`}>
+                                        {slot}
+                                      </span>
+                                      {conflicts.allergies.length > 0 && (
+                                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold inline-flex items-center gap-0.5">
+                                          <AlertTriangle className="w-2.5 h-2.5" /> Allergy
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-xs font-bold leading-snug">{meal.title}</p>
+                                    <p className={`text-[10px] ${mutedText}`}>
+                                      Serves {meal.servings || 4} • Prep {meal.prepMinutes}m • Cook{' '}
+                                      {meal.cookMinutes || 0}m • Est. $
+                                      {getRecipeScaledCost(meal, meal.servings || 4).toFixed(2)}
+                                    </p>
+                                  </button>
+                                  <button
+                                    onClick={() => removeMealFromPlan(dayIdx, slot)}
+                                    className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/20"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -991,7 +1226,7 @@ export default function App() {
           </div>
         )}
 
-        {/* FAMILY TAB */}
+        {/* FAMILY TAB (with Oval Pill Tags) */}
         {tab === 'family' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -1002,9 +1237,9 @@ export default function App() {
                     id: null,
                     name: '',
                     role: 'Kid',
-                    allergies: '',
-                    dislikes: '',
-                    favorites: '',
+                    allergies: [],
+                    dislikes: [],
+                    favorites: [],
                     spiceTolerance: 'None',
                   });
                   setMemberModalOpen(true);
@@ -1018,7 +1253,7 @@ export default function App() {
             {state.household.map((m) => (
               <div
                 key={m.id}
-                className={`rounded-2xl p-3.5 border ${borderClass} space-y-1.5`}
+                className={`rounded-2xl p-3.5 border ${borderClass} space-y-2`}
                 style={{ backgroundColor: theme.card }}
               >
                 <div className="flex justify-between items-center">
@@ -1035,9 +1270,9 @@ export default function App() {
                           id: m.id,
                           name: m.name,
                           role: m.role,
-                          allergies: (m.allergies || []).join(', '),
-                          dislikes: (m.dislikes || []).join(', '),
-                          favorites: (m.favorites || []).join(', '),
+                          allergies: [...(m.allergies || [])],
+                          dislikes: [...(m.dislikes || [])],
+                          favorites: [...(m.favorites || [])],
                           spiceTolerance: m.spiceTolerance,
                         });
                         setMemberModalOpen(true);
@@ -1059,16 +1294,47 @@ export default function App() {
                     </button>
                   </div>
                 </div>
-                {m.allergies.length > 0 && (
-                  <p className="text-xs text-rose-400 font-semibold">
-                    Allergies: {m.allergies.join(', ')}
-                  </p>
+
+                {m.allergies?.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] font-bold text-rose-400 mr-1">Allergies:</span>
+                    {m.allergies.map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
                 )}
-                {m.dislikes.length > 0 && (
-                  <p className={`text-xs ${mutedText}`}>Dislikes: {m.dislikes.join(', ')}</p>
+
+                {m.dislikes?.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className={`text-[10px] font-bold mr-1 ${mutedText}`}>Dislikes:</span>
+                    {m.dislikes.map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/25"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
                 )}
-                {m.favorites.length > 0 && (
-                  <p className="text-xs text-emerald-400">Favorites: {m.favorites.join(', ')}</p>
+
+                {m.favorites?.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] font-bold text-emerald-400 mr-1">Favorites:</span>
+                    {m.favorites.map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
                 )}
               </div>
             ))}
@@ -1078,6 +1344,46 @@ export default function App() {
         {/* SETTINGS TAB */}
         {tab === 'settings' && (
           <div className="space-y-4">
+            <div
+              className={`rounded-2xl p-4 border ${borderClass} space-y-2.5`}
+              style={{ backgroundColor: theme.card }}
+            >
+              <p className="text-xs font-bold">Account &amp; Cloud Sync (Supabase)</p>
+              {user ? (
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-emerald-400">{user.email}</p>
+                    <p className={`text-[10px] ${mutedText}`}>
+                      Settings, family profiles &amp; recipes sync automatically.
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-rose-500/40 text-rose-400 text-xs font-bold"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Log Out
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2">
+                  <p className={`text-xs ${mutedText}`}>
+                    Sign in to save your family settings across devices.
+                  </p>
+                  <button
+                    onClick={() => {
+                      setAuthMode('login');
+                      setAuthError('');
+                      setAuthModalOpen(true);
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold"
+                    style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                  >
+                    Log In / Sign Up
+                  </button>
+                </div>
+              )}
+            </div>
+
             <div
               className={`rounded-2xl p-4 border ${borderClass} space-y-2`}
               style={{ backgroundColor: theme.card }}
@@ -1126,6 +1432,83 @@ export default function App() {
         )}
       </main>
 
+      {/* Supabase Auth Modal */}
+      {authModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleAuthSubmit}
+            className={`w-full max-w-sm rounded-2xl p-5 border ${borderClass} space-y-3`}
+            style={{ backgroundColor: theme.surface }}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-extrabold text-sm">
+                {authMode === 'login' ? 'Log In to NeatList' : 'Create NeatList Account'}
+              </h2>
+              <button type="button" onClick={() => setAuthModalOpen(false)}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {authError && (
+              <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px]">
+                {authError}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-[11px] font-bold mb-1">Email</label>
+              <input
+                required
+                type="email"
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                placeholder="you@example.com"
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold mb-1">Password</label>
+              <input
+                required
+                type="password"
+                minLength={6}
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+            </div>
+
+            <button
+              disabled={authLoading}
+              type="submit"
+              className="w-full py-2.5 rounded-xl text-xs font-extrabold disabled:opacity-50"
+              style={{ backgroundColor: theme.accent, color: theme.accentText }}
+            >
+              {authLoading
+                ? 'Please wait...'
+                : authMode === 'login'
+                ? 'Log In'
+                : 'Create Account'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode(authMode === 'login' ? 'signup' : 'login');
+                setAuthError('');
+              }}
+              className={`w-full text-[11px] font-semibold ${mutedText} hover:underline`}
+            >
+              {authMode === 'login'
+                ? "Don't have an account? Create one"
+                : 'Already have an account? Log in'}
+            </button>
+          </form>
+        </div>
+      )}
+
       {/* Auto-Fill Budget Prompt Modal */}
       {autoFillModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1140,8 +1523,8 @@ export default function App() {
               </button>
             </div>
             <p className={`text-xs ${mutedText}`}>
-              Enter your target weekly budget. NeatList will search your allergy-safe recipes (no
-              duplicate dinners) and get as close to your budget as possible.
+              NeatList searches your allergy-safe recipes (no duplicate dinners) to get as close to
+              your weekly budget as possible.
             </p>
             <div>
               <label className="block text-[11px] font-bold mb-1">Weekly Budget ($)</label>
@@ -1167,7 +1550,7 @@ export default function App() {
       {budgetWarning && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div
-            className={`w-full max-w-sm rounded-2xl p-5 border border-rose-500/40 space-y-3`}
+            className="w-full max-w-sm rounded-2xl p-5 border border-rose-500/40 space-y-3"
             style={{ backgroundColor: theme.surface }}
           >
             <div className="flex items-center gap-2 text-rose-400">
@@ -1175,7 +1558,7 @@ export default function App() {
               <h2 className="font-extrabold text-sm">Over Weekly Budget Warning</h2>
             </div>
             <p className="text-xs leading-relaxed">
-              Adding <strong>{budgetWarning.recipeTitle}</strong> brings your estimated total to{' '}
+              Adding <strong>{budgetWarning.recipeTitle}</strong> brings your total to{' '}
               <strong className="text-rose-400">${budgetWarning.projectedTotal.toFixed(2)}</strong>{' '}
               (over your <strong>${budgetWarning.budget.toFixed(2)}</strong> budget).
             </p>
@@ -1203,7 +1586,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Full Clickable Recipe Detail + Servings Calculator Modal */}
+      {/* Recipe Detail + Servings Calculator Modal */}
       {viewingRecipe && (() => {
         const { recipe, dayIdx, slot, servings } = viewingRecipe;
         const conflicts = getRecipeConflicts(recipe, state.household);
@@ -1235,7 +1618,6 @@ export default function App() {
                 </div>
               )}
 
-              {/* Servings Calculator */}
               <div
                 className={`rounded-xl p-3 border ${borderClass} flex items-center justify-between`}
                 style={{ backgroundColor: theme.card }}
@@ -1257,9 +1639,7 @@ export default function App() {
                   </button>
                   <span className="font-extrabold text-sm w-6 text-center">{servings}</span>
                   <button
-                    onClick={() =>
-                      setViewingRecipe((v) => ({ ...v, servings: v.servings + 1 }))
-                    }
+                    onClick={() => setViewingRecipe((v) => ({ ...v, servings: v.servings + 1 }))}
                     className={`p-1.5 rounded-lg border ${borderClass}`}
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1313,7 +1693,7 @@ export default function App() {
         );
       })()}
 
-      {/* Create a List / Search Ingredients Modal */}
+      {/* Create Custom Meal Modal */}
       {createMealSlot && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div
@@ -1328,33 +1708,29 @@ export default function App() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-
             <div className="relative">
               <Search className={`w-4 h-4 absolute left-3 top-2.5 ${mutedText}`} />
               <input
                 value={ingredientSearch}
                 onChange={(e) => setIngredientSearch(e.target.value)}
-                placeholder="Search ingredients to add..."
+                placeholder="Search ingredients..."
                 className={`w-full pl-9 pr-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
               />
             </div>
-
             <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
               {matchingCatalogIngs.map((ing) => (
                 <button
                   key={ing.name}
                   onClick={() => setCustomIngs((prev) => [...prev, { ...ing }])}
-                  className={`text-[10px] font-semibold px-2.5 py-1 rounded-full border ${borderClass} hover:opacity-80`}
+                  className={`text-[10px] font-semibold px-2.5 py-1 rounded-full border ${borderClass}`}
                   style={{ backgroundColor: theme.card }}
                 >
                   + {ing.name} (${ing.price.toFixed(2)})
                 </button>
               ))}
             </div>
-
             {customIngs.length > 0 && (
               <div className="space-y-1">
-                <p className="text-[11px] font-bold">Selected ({customIngs.length})</p>
                 {customIngs.map((ing, i) => (
                   <div
                     key={i}
@@ -1372,11 +1748,8 @@ export default function App() {
                 ))}
               </div>
             )}
-
             <div>
-              <label className="block text-[11px] font-bold mb-1">
-                Instructions (Optional)
-              </label>
+              <label className="block text-[11px] font-bold mb-1">Instructions (Optional)</label>
               <textarea
                 rows={2}
                 value={customInstructions}
@@ -1385,7 +1758,6 @@ export default function App() {
                 className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
               />
             </div>
-
             {!saveCustomPrompt ? (
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -1404,9 +1776,7 @@ export default function App() {
               </div>
             ) : (
               <div className="space-y-2 pt-1 border-t border-white/10">
-                <label className="block text-[11px] font-bold">
-                  Recipe Name (Required to Save)
-                </label>
+                <label className="block text-[11px] font-bold">Recipe Name (Required)</label>
                 <input
                   value={customRecipeName}
                   onChange={(e) => setCustomRecipeName(e.target.value)}
@@ -1427,12 +1797,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Labeled Family Member Add/Edit Modal */}
+      {/* Family Member Add/Edit Modal with Oval Tag Inputs */}
       {memberModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={saveMember}
-            className={`w-full max-w-md rounded-2xl p-4 border ${borderClass} space-y-3`}
+            className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-4 border ${borderClass} space-y-3`}
             style={{ backgroundColor: theme.surface }}
           >
             <div className="flex items-center justify-between">
@@ -1481,39 +1851,38 @@ export default function App() {
                 </select>
               </div>
             </div>
-            <div>
-              <label className="block text-[11px] font-bold mb-1">
-                Allergies (comma separated)
-              </label>
-              <input
-                placeholder="e.g., Peanuts, Shellfish"
-                value={memberForm.allergies}
-                onChange={(e) => setMemberForm((p) => ({ ...p, allergies: e.target.value }))}
-                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold mb-1">
-                Dislikes (comma separated)
-              </label>
-              <input
-                placeholder="e.g., Mushrooms, Onions"
-                value={memberForm.dislikes}
-                onChange={(e) => setMemberForm((p) => ({ ...p, dislikes: e.target.value }))}
-                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold mb-1">
-                Favorites (comma separated)
-              </label>
-              <input
-                placeholder="e.g., Tacos, Mac & Cheese"
-                value={memberForm.favorites}
-                onChange={(e) => setMemberForm((p) => ({ ...p, favorites: e.target.value }))}
-                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-              />
-            </div>
+
+            <TagInput
+              label="Allergies"
+              tags={memberForm.allergies}
+              onChange={(allergies) => setMemberForm((p) => ({ ...p, allergies }))}
+              placeholder="Type allergy & press Enter..."
+              borderClass={borderClass}
+              inputBg={inputBg}
+              accent="#F43F5E"
+              accentText="#FFFFFF"
+            />
+            <TagInput
+              label="Dislikes"
+              tags={memberForm.dislikes}
+              onChange={(dislikes) => setMemberForm((p) => ({ ...p, dislikes }))}
+              placeholder="Type dislike & press Enter..."
+              borderClass={borderClass}
+              inputBg={inputBg}
+              accent="#F59E0B"
+              accentText="#1A130D"
+            />
+            <TagInput
+              label="Favorites"
+              tags={memberForm.favorites}
+              onChange={(favorites) => setMemberForm((p) => ({ ...p, favorites }))}
+              placeholder="Type favorite & press Enter..."
+              borderClass={borderClass}
+              inputBg={inputBg}
+              accent="#10B981"
+              accentText="#052E16"
+            />
+
             <button
               type="submit"
               className="w-full py-2.5 rounded-xl text-xs font-extrabold"
@@ -1539,81 +1908,59 @@ export default function App() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div>
-              <label className="block text-[11px] font-bold mb-1">Recipe Title</label>
-              <input
-                required
-                placeholder="e.g., Creamy Tuscan Chicken"
-                value={pinForm.title}
-                onChange={(e) => setPinForm((p) => ({ ...p, title: e.target.value }))}
-                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold mb-1">Pinterest URL (Optional)</label>
-              <input
-                type="url"
-                placeholder="https://www.pinterest.com/pin/..."
-                value={pinForm.pinUrl}
-                onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
-                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-              />
-            </div>
+            <input
+              required
+              placeholder="Recipe Title"
+              value={pinForm.title}
+              onChange={(e) => setPinForm((p) => ({ ...p, title: e.target.value }))}
+              className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+            />
+            <input
+              type="url"
+              placeholder="Pinterest URL (optional)"
+              value={pinForm.pinUrl}
+              onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
+              className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+            />
             <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[11px] font-bold mb-1">Day</label>
-                <select
-                  value={pinForm.targetDayIdx}
-                  onChange={(e) => setPinForm((p) => ({ ...p, targetDayIdx: e.target.value }))}
-                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-                >
-                  {DAYS_OF_WEEK.map((d, i) => (
-                    <option key={d} value={i}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold mb-1">Meal Slot</label>
-                <select
-                  value={pinForm.mealType}
-                  onChange={(e) => setPinForm((p) => ({ ...p, mealType: e.target.value }))}
-                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-                >
-                  {MEAL_SLOTS.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold mb-1">
-                Ingredients (one per line)
-              </label>
-              <textarea
-                rows={3}
-                required
-                placeholder={"2 lb chicken breast\n1 jar alfredo sauce"}
-                value={pinForm.rawIngredients}
-                onChange={(e) => setPinForm((p) => ({ ...p, rawIngredients: e.target.value }))}
+              <select
+                value={pinForm.targetDayIdx}
+                onChange={(e) => setPinForm((p) => ({ ...p, targetDayIdx: e.target.value }))}
                 className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold mb-1">
-                Instructions (Optional)
-              </label>
-              <textarea
-                rows={2}
-                placeholder="One step per line..."
-                value={pinForm.instructionsText}
-                onChange={(e) => setPinForm((p) => ({ ...p, instructionsText: e.target.value }))}
+              >
+                {DAYS_OF_WEEK.map((d, i) => (
+                  <option key={d} value={i}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={pinForm.mealType}
+                onChange={(e) => setPinForm((p) => ({ ...p, mealType: e.target.value }))}
                 className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-              />
+              >
+                {MEAL_SLOTS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
             </div>
+            <textarea
+              rows={3}
+              required
+              placeholder={"Ingredients (one per line):\n2 lb chicken breast\n1 jar alfredo sauce"}
+              value={pinForm.rawIngredients}
+              onChange={(e) => setPinForm((p) => ({ ...p, rawIngredients: e.target.value }))}
+              className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+            />
+            <textarea
+              rows={2}
+              placeholder="Instructions (optional, one step per line)..."
+              value={pinForm.instructionsText}
+              onChange={(e) => setPinForm((p) => ({ ...p, instructionsText: e.target.value }))}
+              className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+            />
             <button
               type="submit"
               className="w-full py-2.5 rounded-xl text-xs font-extrabold"

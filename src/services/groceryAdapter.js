@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'neatlist_pwa_state_v4';
+const STORAGE_KEY = 'neatlist_pwa_state_v5';
 
 export function loadState(fallback) {
   try {
@@ -17,10 +17,11 @@ export function saveState(state) {
   }
 }
 
-export function createEmptyPlan(days) {
+export function createEmptyPlan(days, defaultSlots = ['Breakfast', 'Lunch', 'Dinner', 'Snack']) {
   return days.map((day) => ({
     day,
     locked: false,
+    activeSlots: [...defaultSlots],
     meals: { Breakfast: null, Lunch: null, Dinner: null, Snack: null },
   }));
 }
