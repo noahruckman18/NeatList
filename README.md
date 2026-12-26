@@ -1,15 +1,17 @@
-# NeatList PWA (v3.0)
+# NeatList PWA (v4.0)
 
-Polished, mobile-first **Family Meal Planner, Recipe Book & Grocery Cart Sync** app built by **NTB Development** (a division of **NTB Enterprises LLC**).
+Mobile-first **Family Meal Planner, Recipe Book & Grocery Cart Sync** app built by **NTB Development** (a division of **NTB Enterprises LLC**).
 
-## What's New in v3.0
-- **50 Hardcoded Family-Friendly Recipes:** Full coverage across Breakfast, Lunch, Dinner, and Snacks with realistic ingredients, prep times, aisle tags, store-brand pricing, and SNAP/EBT eligibility.
-- **Full Recipe Detail & Ingredient Editor:** Tap any meal card to view all ingredients, add/remove/edit quantities or swap items, and choose **"Just This Week"** vs. **"Update Saved Recipe Permanently"**.
-- **Selectable Meal Slots:** Toggle which meals you are planning (**Breakfast**, **Lunch**, **Dinner**, **Snacks**) — Monday–Sunday cards automatically update to show each selected meal slot.
-- **Recipe Book & Folders:** Browse and search all 50+ recipes, create custom folders/lists, and keep a dedicated **Pinterest** folder for saved pin imports.
-- **Editable Household Profiles:** Add, edit, and remove family members with allergies, dislikes, favorites, and spice levels — recipes automatically show **Allergy** or **Dislike** warnings.
-- **Modern JobForge-Inspired Design:** Glassmorphic cards, sleek gradients, customizable theme presets defaulting to **NTB Development** Navy (`#0B1626`) & Cyan (`#00B4D8`), plus a crisp **Clean Light** mode.
-- **GitHub Pages Ready:** `.github/workflows/deploy.yml` includes the required `environment: github-pages` block.
+## What's New in v4.0
+- **Dropdown Contrast Fix:** Dark-mode `color-scheme: dark` and explicit `<option>` styling so native dropdowns match the app cleanly (and switch to light mode automatically in Clean Light theme).
+- **Start Empty (0 Meals) + "Create a List" Flow:** Build your week meal-by-meal by searching ingredients to create a custom meal, clicking **Generate an Idea** (allergy-safe & no duplicate dinners!), or using **Auto-Fill Week to Budget** which asks for your weekly budget and picks meals from the Recipe Book to get as close to your target as possible without going over.
+- **Budget Warning Popup:** Any manual add/swap that pushes your cart over budget triggers a clear warning popup with options to **Cancel**, **Swap All to Store Brand**, or **Continue Over Budget**.
+- **Duplicate Dinner Validation:** Prevents the same dinner from being selected twice in the same week (Breakfast, Lunch, and Snacks may repeat).
+- **Allergy-Safe Generation & Top-of-Recipe Flag:** **Generate an Idea** and **Auto-Fill** automatically skip recipes triggering any family member's allergy. Every recipe detail view also pins a red **Allergy Warning Banner** at the top if any member's allergy matches.
+- **Full Clickable Recipe View + Servings Calculator:** Every recipe includes **Prep Time**, **Cook Time**, **Step-by-Step Instructions**, **Ingredients**, and a **Servings Calculator** (defaults to **4**) that scales every ingredient quantity and estimated price per person in real time.
+- **Optional Save for Custom Recipes:** When creating a custom meal by searching ingredients, NeatList asks if you want to save it to your Recipe Book (requiring a name, with optional cooking instructions).
+- **Labeled Family Member Modal:** Clear field labels (`Name`, `Role`, `Spice Tolerance`, `Allergies`, `Dislikes`, `Favorites`).
+- **Live Cart Sync on Reroll / Remove:** Re-rolling or removing a meal immediately removes its orphaned ingredients from the grocery cart.
 
 ## Quick Start
 ```bash

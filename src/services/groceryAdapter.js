@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'neatlist_pwa_state_v3';
+const STORAGE_KEY = 'neatlist_pwa_state_v4';
 
 export function loadState(fallback) {
   try {
@@ -17,6 +17,14 @@ export function saveState(state) {
   }
 }
 
+export function createEmptyPlan(days) {
+  return days.map((day) => ({
+    day,
+    locked: false,
+    meals: { Breakfast: null, Lunch: null, Dinner: null, Snack: null },
+  }));
+}
+
 export function getWalmartSearchUrl(itemName) {
   return `https://www.walmart.com/search?q=${encodeURIComponent(itemName)}`;
 }
@@ -31,38 +39,6 @@ export function buildKrogerCartPayload(items) {
         modality: 'PICKUP',
         description: item.name,
       })),
-  };
-}
-
-export function parsePinterestRecipe({ title, pinUrl, mealType, prepMinutes, rawIngredients }) {
-  const lines = rawIngredients
-    .split('\n')
-    .map((l) => l.trim().replace(/^[-*•]\s*/, ''))
-    .filter(Boolean);
-
-  const ingredients = lines.map((line) => ({
-    name: line,
-    qty: '1',
-    aisle: 'Pantry',
-    price: 3.49,
-    storeBrandPrice: 2.69,
-    snapEligible: !/(paper towel|foil|soap|napkin|detergent|baggie)/i.test(line),
-  }));
-
-  const estimatedCost = Number(ingredients.reduce((sum, i) => sum + i.price, 0).toFixed(2));
-
-  return {
-    id: `pin-${Date.now()}`,
-    title: title.trim() || 'Pinterest Saved Recipe',
-    mealType: mealType || 'Dinner',
-    prepMinutes: Number(prepMinutes) || 25,
-    estimatedCost,
-    budgetFriendly: estimatedCost <= 22,
-    allergens: [],
-    tags: ['Pinterest'],
-    sourceUrl: (pinUrl || '').trim(),
-    folder: 'Pinterest',
-    ingredients,
   };
 }
 
@@ -92,6 +68,72 @@ export function getRecipeConflicts(recipe, household) {
     allergies: Array.from(allergies),
     dislikes: Array.from(dislikes),
   };
+}
+
+export function formatScaledQty(qty, baseServings, targetServings) {
+  const num = Number(qty);
+  if (Number.isNaN(num) || num <= 0) return String(qty || 1);
+  const scaled = (num / Math.max(1, baseServings || 4)) * Math.max(1, targetServings || 4);
+  return scaled % 1 === 0 ? String(scaled) : scaled.toFixed(1).replace(/\.0$/, '');
+}
+
+export function getRecipeScaledCost(recipe, servings) {
+  const base = Number(recipe.servings || 4);
+  const factor = Math.max(1, servings || base) / base;
+  const raw = (recipe.ingredients || []).reduce((sum, i) => sum + Number(i.price || 0), 0);
+  return raw * factor;
+}
+
+export function parsePinterestRecipe({ title, pinUrl, mealType, prepMinutes, cookMinutes, rawIngredients, instructionsText }) {
+  const lines = rawIngredients
+    .split('\n')
+    .map((l) => l.trim().replace(/^[-*•]\s*/, ''))
+    .filter(Boolean);
+
+  const ingredients = lines.map((line) => ({
+    name: line,
+    qty: 1,
+    unit: 'unit',
+    aisle: 'Pantry',
+    price: 3.49,
+    storeBrandPrice: 2.69,
+    snapEligible: !/(paper towel|foil|soap|napkin|detergent|baggie)/i.test(line),
+  }));
+
+  const instructions = (instructionsText || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const estimatedCost = Number(ingredients.reduce((sum, i) => sum + i.price, 0).toFixed(2));
+
+  return {
+    id: `pin-${Date.now()}`,
+    title: title.trim() || 'Pinterest Saved Recipe',
+    mealType: mealType || 'Dinner',
+    prepMinutes: Number(prepMinutes) || 15,
+    cookMinutes: Number(cookMinutes) || 20,
+    servings: 4,
+    estimatedCost,
+    budgetFriendly: estimatedCost <= 22,
+    allergens: [],
+    tags: ['Pinterest'],
+    sourceUrl: (pinUrl || '').trim(),
+    folder: 'Pinterest',
+    ingredients,
+    instructions,
+  };
+}
+
+export function buildIngredientCatalog(recipes) {
+  const map = new Map();
+  recipes.forEach((r) => {
+    (r.ingredients || []).forEach((ing) => {
+      const key = ing.name.toLowerCase();
+      if (!map.has(key)) map.set(key, { ...ing });
+    });
+  });
+  return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function computeCartSummary(cartItems, snapOnly) {

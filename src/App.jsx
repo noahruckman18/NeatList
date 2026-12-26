@@ -15,7 +15,6 @@ import {
   DollarSign,
   Plus,
   X,
-  Link2,
   FolderPlus,
   Folder,
   Search,
@@ -24,6 +23,8 @@ import {
   Clock,
   Sparkles,
   AlertTriangle,
+  Wand2,
+  Minus,
 } from 'lucide-react';
 import {
   THEME_PRESETS,
@@ -36,35 +37,16 @@ import {
 import {
   loadState,
   saveState,
+  createEmptyPlan,
   computeCartSummary,
   getWalmartSearchUrl,
   buildKrogerCartPayload,
   parsePinterestRecipe,
   getRecipeConflicts,
+  formatScaledQty,
+  getRecipeScaledCost,
+  buildIngredientCatalog,
 } from './services/groceryAdapter';
-
-function pickRandom(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
-
-function buildWeekPlan(recipes) {
-  const byType = {
-    Breakfast: recipes.filter((r) => r.mealType === 'Breakfast'),
-    Lunch: recipes.filter((r) => r.mealType === 'Lunch'),
-    Dinner: recipes.filter((r) => r.mealType === 'Dinner'),
-    Snack: recipes.filter((r) => r.mealType === 'Snack'),
-  };
-  return DAYS_OF_WEEK.map((day, idx) => ({
-    day,
-    locked: false,
-    meals: {
-      Breakfast: byType.Breakfast[idx % byType.Breakfast.length] || null,
-      Lunch: byType.Lunch[idx % byType.Lunch.length] || null,
-      Dinner: byType.Dinner[idx % byType.Dinner.length] || null,
-      Snack: byType.Snack[idx % byType.Snack.length] || null,
-    },
-  }));
-}
 
 export default function App() {
   const [state, setState] = useState(() =>
@@ -77,24 +59,36 @@ export default function App() {
       household: INITIAL_HOUSEHOLD,
       recipes: RECIPE_POOL,
       folders: DEFAULT_FOLDERS,
-      plan: buildWeekPlan(RECIPE_POOL),
+      plan: createEmptyPlan(DAYS_OF_WEEK),
       checkedItems: {},
       storeBrandMap: {},
       pantryMap: {},
     })
   );
 
-  const [tab, setTab] = useState('plan'); // 'plan' | 'book' | 'cart' | 'family' | 'settings'
+  const [tab, setTab] = useState('plan');
   const [toast, setToast] = useState('');
   const [bookSearch, setBookSearch] = useState('');
   const [selectedFolder, setSelectedFolder] = useState('All Recipes');
   const [newFolderName, setNewFolderName] = useState('');
 
-  // Recipe Detail / Ingredient Editor Modal
-  const [editingSlot, setEditingSlot] = useState(null); // { dayIdx, slot, recipe }
-  const [newIngName, setNewIngName] = useState('');
-  const [newIngQty, setNewIngQty] = useState('1');
-  const [newIngPrice, setNewIngPrice] = useState('3.49');
+  // Auto-Fill Budget Prompt Modal
+  const [autoFillModalOpen, setAutoFillModalOpen] = useState(false);
+  const [autoFillBudgetInput, setAutoFillBudgetInput] = useState(state.weeklyBudget || 150);
+
+  // Over-Budget Warning Modal
+  const [budgetWarning, setBudgetWarning] = useState(null);
+
+  // Create a List / Add Meal Modal
+  const [createMealSlot, setCreateMealSlot] = useState(null); // { dayIdx, slot }
+  const [ingredientSearch, setIngredientSearch] = useState('');
+  const [customIngs, setCustomIngs] = useState([]);
+  const [customInstructions, setCustomInstructions] = useState('');
+  const [saveCustomPrompt, setSaveCustomPrompt] = useState(false);
+  const [customRecipeName, setCustomRecipeName] = useState('');
+
+  // Full Clickable Recipe Detail Modal
+  const [viewingRecipe, setViewingRecipe] = useState(null); // { recipe, dayIdx?, slot?, servings }
 
   // Pinterest Import Modal
   const [pinModalOpen, setPinModalOpen] = useState(false);
@@ -103,8 +97,10 @@ export default function App() {
     pinUrl: '',
     targetDayIdx: 0,
     mealType: 'Dinner',
-    prepMinutes: 25,
+    prepMinutes: 15,
+    cookMinutes: 20,
     rawIngredients: '',
+    instructionsText: '',
   });
 
   // Family Member Modal
@@ -123,6 +119,19 @@ export default function App() {
   const isLight = theme.light;
   const mutedText = isLight ? 'text-slate-500' : 'text-slate-400';
   const borderClass = isLight ? 'border-slate-200' : 'border-white/10';
+  const inputBg = isLight ? 'bg-white text-slate-900' : 'bg-[#0B1626] text-slate-100';
+
+  // Sync html dark/light class for native dropdown contrast
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isLight) {
+      root.classList.remove('dark');
+      root.classList.add('light');
+    } else {
+      root.classList.remove('light');
+      root.classList.add('dark');
+    }
+  }, [isLight]);
 
   useEffect(() => {
     saveState(state);
@@ -133,34 +142,24 @@ export default function App() {
     setTimeout(() => setToast(''), 2800);
   };
 
-  const toggleSlot = (slot) => {
-    setState((prev) => {
-      const exists = prev.activeSlots.includes(slot);
-      if (exists && prev.activeSlots.length === 1) {
-        showToast('Keep at least one meal slot selected.');
-        return prev;
-      }
-      return {
-        ...prev,
-        activeSlots: exists
-          ? prev.activeSlots.filter((s) => s !== slot)
-          : [...prev.activeSlots, slot],
-      };
-    });
-  };
+  const ingredientCatalog = useMemo(() => buildIngredientCatalog(state.recipes), [state.recipes]);
 
-  // Consolidate grocery list from ONLY active selected meal slots
+  // Consolidate grocery list STRICTLY from currently active meals (clears orphaned items automatically)
   const cartItems = useMemo(() => {
     const map = {};
     state.plan.forEach((dayObj) => {
       state.activeSlots.forEach((slot) => {
         const meal = dayObj.meals[slot];
         if (!meal) return;
+        const baseServ = Number(meal.servings || 4);
+        const factor = baseServ / 4;
         (meal.ingredients || []).forEach((ing) => {
           const key = ing.name.toLowerCase();
           if (!map[key]) {
             map[key] = {
               ...ing,
+              price: Number(ing.price || 0) * factor,
+              storeBrandPrice: Number(ing.storeBrandPrice || ing.price || 0) * factor,
               count: 1,
               checked: Boolean(state.checkedItems[ing.name]),
               useStoreBrand: Boolean(state.storeBrandMap[ing.name]),
@@ -180,138 +179,265 @@ export default function App() {
     [cartItems, state.snapOnly]
   );
 
+  const plannedMealsCount = useMemo(() => {
+    let count = 0;
+    state.plan.forEach((d) => {
+      state.activeSlots.forEach((s) => {
+        if (d.meals[s]) count += 1;
+      });
+    });
+    return count;
+  }, [state.plan, state.activeSlots]);
+
   const budgetPct = Math.min(
     100,
     Math.round((summary.displayTotal / Math.max(1, state.weeklyBudget)) * 100)
   );
   const isOverBudget = summary.displayTotal > state.weeklyBudget;
 
-  const rerollUnlocked = () => {
-    setState((prev) => ({
-      ...prev,
-      plan: prev.plan.map((d) => {
-        if (d.locked) return d;
-        const nextMeals = { ...d.meals };
-        prev.activeSlots.forEach((slot) => {
-          const pool = prev.recipes.filter((r) => r.mealType === slot);
-          if (pool.length) nextMeals[slot] = pickRandom(pool);
-        });
-        return { ...d, meals: nextMeals };
-      }),
-    }));
-    showToast('Re-rolled all unlocked days!');
+  const getDinnerIdsOnPlan = (excludeDayIdx = -1) => {
+    const ids = new Set();
+    state.plan.forEach((d, idx) => {
+      if (idx !== excludeDayIdx && d.meals.Dinner?.id) {
+        ids.add(d.meals.Dinner.id);
+      }
+    });
+    return ids;
   };
 
-  const toggleLock = (dayIdx) => {
+  const commitMealToPlan = (dayIdx, slot, recipe, skipBudgetCheck = false) => {
+    const mealCost = getRecipeScaledCost(recipe, recipe.servings || 4);
+    const oldMeal = state.plan[dayIdx].meals[slot];
+    const oldCost = oldMeal ? getRecipeScaledCost(oldMeal, oldMeal.servings || 4) : 0;
+    const projectedTotal = summary.displayTotal - oldCost + mealCost;
+
+    if (!skipBudgetCheck && projectedTotal > state.weeklyBudget) {
+      setBudgetWarning({
+        projectedTotal,
+        budget: state.weeklyBudget,
+        recipeTitle: recipe.title,
+        onContinue: () => {
+          setBudgetWarning(null);
+          commitMealToPlan(dayIdx, slot, recipe, true);
+        },
+        onSwapStoreBrand: () => {
+          const nextMap = {};
+          cartItems.forEach((i) => {
+            nextMap[i.name] = true;
+          });
+          setState((p) => ({ ...p, storeBrandMap: nextMap }));
+          setBudgetWarning(null);
+          commitMealToPlan(dayIdx, slot, recipe, true);
+          showToast('Swapped to store brands & added meal!');
+        },
+      });
+      return;
+    }
+
     setState((prev) => ({
       ...prev,
-      plan: prev.plan.map((d, i) => (i === dayIdx ? { ...d, locked: !d.locked } : d)),
-    }));
-  };
-
-  const saveEditedRecipe = (permanent) => {
-    if (!editingSlot) return;
-    const { dayIdx, slot, recipe } = editingSlot;
-    const updatedRecipe = {
-      ...recipe,
-      estimatedCost: Number(
-        (recipe.ingredients || []).reduce((sum, i) => sum + Number(i.price || 0), 0).toFixed(2)
+      plan: prev.plan.map((d, i) =>
+        i === dayIdx ? { ...d, meals: { ...d.meals, [slot]: recipe } } : d
       ),
+    }));
+    showToast(`Added "${recipe.title}" to ${DAYS_OF_WEEK[dayIdx]} ${slot}`);
+  };
+
+  const removeMealFromPlan = (dayIdx, slot) => {
+    setState((prev) => ({
+      ...prev,
+      plan: prev.plan.map((d, i) =>
+        i === dayIdx ? { ...d, meals: { ...d.meals, [slot]: null } } : d
+      ),
+    }));
+    showToast('Removed meal & updated cart.');
+  };
+
+  const generateIdeaForSlot = (dayIdx, slot) => {
+    const usedDinners = slot === 'Dinner' ? getDinnerIdsOnPlan(dayIdx) : new Set();
+    const candidates = state.recipes.filter((r) => {
+      if (r.mealType !== slot) return false;
+      if (slot === 'Dinner' && usedDinners.has(r.id)) return false;
+      const conflicts = getRecipeConflicts(r, state.household);
+      return conflicts.allergies.length === 0;
+    });
+
+    if (!candidates.length) {
+      showToast(`No allergy-safe unused ${slot.toLowerCase()} recipes found.`);
+      return;
+    }
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    commitMealToPlan(dayIdx, slot, { ...pick, servings: 4 });
+  };
+
+  const runAutoFillToBudget = (targetBudget) => {
+    const budget = Math.max(10, Number(targetBudget) || state.weeklyBudget);
+    const usedDinners = new Set();
+    let runningCost = 0;
+
+    const nextPlan = state.plan.map((dayObj) => {
+      if (dayObj.locked) {
+        state.activeSlots.forEach((slot) => {
+          if (dayObj.meals[slot]) {
+            runningCost += getRecipeScaledCost(dayObj.meals[slot], dayObj.meals[slot].servings || 4);
+            if (slot === 'Dinner') usedDinners.add(dayObj.meals[slot].id);
+          }
+        });
+        return dayObj;
+      }
+
+      const nextMeals = { ...dayObj.meals };
+      state.activeSlots.forEach((slot) => {
+        const pool = state.recipes
+          .filter((r) => {
+            if (r.mealType !== slot) return false;
+            if (slot === 'Dinner' && usedDinners.has(r.id)) return false;
+            return getRecipeConflicts(r, state.household).allergies.length === 0;
+          })
+          .sort((a, b) => a.estimatedCost - b.estimatedCost);
+
+        if (!pool.length) {
+          nextMeals[slot] = null;
+          return;
+        }
+
+        const remaining = budget - runningCost;
+        const fitting = pool.filter((r) => r.estimatedCost <= remaining);
+        const chosen = fitting.length
+          ? fitting[Math.floor(Math.random() * Math.min(fitting.length, 5))]
+          : pool[0];
+
+        if (chosen && runningCost + chosen.estimatedCost <= budget * 1.05) {
+          nextMeals[slot] = { ...chosen, servings: 4 };
+          runningCost += chosen.estimatedCost;
+          if (slot === 'Dinner') usedDinners.add(chosen.id);
+        } else {
+          nextMeals[slot] = null;
+        }
+      });
+
+      return { ...dayObj, meals: nextMeals };
+    });
+
+    setState((prev) => ({
+      ...prev,
+      weeklyBudget: budget,
+      plan: nextPlan,
+    }));
+    setAutoFillModalOpen(false);
+    showToast(`Auto-filled week targeting $${budget.toFixed(0)}!`);
+  };
+
+  const rerollUnlocked = () => {
+    const usedDinners = new Set();
+    state.plan.forEach((d) => {
+      if (d.locked && d.meals.Dinner?.id) usedDinners.add(d.meals.Dinner.id);
+    });
+
+    const nextPlan = state.plan.map((d) => {
+      if (d.locked) return d;
+      const nextMeals = { Breakfast: null, Lunch: null, Dinner: null, Snack: null };
+      state.activeSlots.forEach((slot) => {
+        const pool = state.recipes.filter((r) => {
+          if (r.mealType !== slot) return false;
+          if (slot === 'Dinner' && usedDinners.has(r.id)) return false;
+          return getRecipeConflicts(r, state.household).allergies.length === 0;
+        });
+        if (pool.length) {
+          const chosen = pool[Math.floor(Math.random() * pool.length)];
+          nextMeals[slot] = { ...chosen, servings: 4 };
+          if (slot === 'Dinner') usedDinners.add(chosen.id);
+        }
+      });
+      return { ...d, meals: nextMeals };
+    });
+
+    setState((prev) => ({ ...prev, plan: nextPlan }));
+    showToast('Re-rolled unlocked days & cleared old cart items!');
+  };
+
+  const clearEntireList = () => {
+    setState((prev) => ({
+      ...prev,
+      plan: createEmptyPlan(DAYS_OF_WEEK),
+      checkedItems: {},
+    }));
+    showToast('Cleared list & grocery cart.');
+  };
+
+  const toggleSlot = (slot) => {
+    setState((prev) => {
+      const exists = prev.activeSlots.includes(slot);
+      if (exists && prev.activeSlots.length === 1) {
+        showToast('Keep at least one meal slot selected.');
+        return prev;
+      }
+      return {
+        ...prev,
+        activeSlots: exists
+          ? prev.activeSlots.filter((s) => s !== slot)
+          : [...prev.activeSlots, slot],
+      };
+    });
+  };
+
+  const handleAddCustomMeal = (saveToBook = false) => {
+    if (!createMealSlot || !customIngs.length) {
+      showToast('Add at least one ingredient first.');
+      return;
+    }
+    const title = saveToBook
+      ? customRecipeName.trim() || 'Custom Saved Recipe'
+      : `Custom ${createMealSlot.slot} (${customIngs.length} items)`;
+    const estCost = Number(customIngs.reduce((s, i) => s + Number(i.price || 0), 0).toFixed(2));
+    const recipeObj = {
+      id: `custom-${Date.now()}`,
+      title,
+      mealType: createMealSlot.slot,
+      prepMinutes: 10,
+      cookMinutes: 15,
+      servings: 4,
+      estimatedCost: estCost,
+      budgetFriendly: estCost <= 20,
+      allergens: [],
+      tags: ['Custom'],
+      sourceUrl: '',
+      folder: 'Favorites',
+      ingredients: customIngs,
+      instructions: customInstructions
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
     };
 
-    setState((prev) => ({
-      ...prev,
-      recipes: permanent
-        ? prev.recipes.map((r) => (r.id === updatedRecipe.id ? updatedRecipe : r))
-        : prev.recipes,
-      plan: prev.plan.map((d, i) =>
-        i === dayIdx
-          ? { ...d, meals: { ...d.meals, [slot]: updatedRecipe } }
-          : permanent && d.meals[slot]?.id === updatedRecipe.id
-          ? { ...d, meals: { ...d.meals, [slot]: updatedRecipe } }
-          : d
-      ),
-    }));
-    setEditingSlot(null);
-    showToast(permanent ? 'Updated saved recipe permanently!' : 'Updated for this week only!');
-  };
-
-  const addIngredientToEditing = () => {
-    if (!newIngName.trim()) return;
-    const price = Number(newIngPrice) || 2.99;
-    setEditingSlot((prev) => ({
-      ...prev,
-      recipe: {
-        ...prev.recipe,
-        ingredients: [
-          ...(prev.recipe.ingredients || []),
-          {
-            name: newIngName.trim(),
-            qty: newIngQty.trim() || '1',
-            aisle: 'Pantry',
-            price,
-            storeBrandPrice: Number((price * 0.8).toFixed(2)),
-            snapEligible: true,
-          },
-        ],
-      },
-    }));
-    setNewIngName('');
-    setNewIngQty('1');
-  };
-
-  const removeIngredientFromEditing = (idx) => {
-    setEditingSlot((prev) => ({
-      ...prev,
-      recipe: {
-        ...prev.recipe,
-        ingredients: prev.recipe.ingredients.filter((_, i) => i !== idx),
-      },
-    }));
+    if (saveToBook) {
+      setState((prev) => ({ ...prev, recipes: [recipeObj, ...prev.recipes] }));
+    }
+    commitMealToPlan(createMealSlot.dayIdx, createMealSlot.slot, recipeObj);
+    setSaveCustomPrompt(false);
+    setCreateMealSlot(null);
+    setCustomIngs([]);
+    setCustomInstructions('');
+    setCustomRecipeName('');
   };
 
   const handleImportPinterest = (e) => {
     e.preventDefault();
-    if (!pinForm.rawIngredients.trim()) {
-      showToast('Paste at least one ingredient line.');
-      return;
-    }
+    if (!pinForm.rawIngredients.trim()) return;
     const newRecipe = parsePinterestRecipe(pinForm);
-    setState((prev) => ({
-      ...prev,
-      recipes: [newRecipe, ...prev.recipes],
-      plan: prev.plan.map((d, i) =>
-        i === Number(pinForm.targetDayIdx)
-          ? { ...d, locked: true, meals: { ...d.meals, [pinForm.mealType]: newRecipe } }
-          : d
-      ),
-    }));
+    setState((prev) => ({ ...prev, recipes: [newRecipe, ...prev.recipes] }));
+    commitMealToPlan(Number(pinForm.targetDayIdx), pinForm.mealType, newRecipe);
     setPinForm({
       title: '',
       pinUrl: '',
       targetDayIdx: 0,
       mealType: 'Dinner',
-      prepMinutes: 25,
+      prepMinutes: 15,
+      cookMinutes: 20,
       rawIngredients: '',
+      instructionsText: '',
     });
     setPinModalOpen(false);
-    showToast(`Saved "${newRecipe.title}" to Pinterest folder & plan!`);
-  };
-
-  const addFolder = () => {
-    const clean = newFolderName.trim();
-    if (!clean || state.folders.includes(clean)) return;
-    setState((p) => ({ ...p, folders: [...p.folders, clean] }));
-    setNewFolderName('');
-    showToast(`Created folder "${clean}"`);
-  };
-
-  const assignRecipeFolder = (recipeId, folder) => {
-    setState((prev) => ({
-      ...prev,
-      recipes: prev.recipes.map((r) => (r.id === recipeId ? { ...r, folder } : r)),
-    }));
-    showToast(`Moved to ${folder}`);
   };
 
   const saveMember = (e) => {
@@ -341,7 +467,7 @@ export default function App() {
         selectedFolder === 'All Recipes' ||
         r.folder === selectedFolder ||
         (selectedFolder === 'Budget Meals' && r.budgetFriendly) ||
-        (selectedFolder === 'Quick Weeknights' && r.prepMinutes <= 20);
+        (selectedFolder === 'Quick Weeknights' && (r.prepMinutes + (r.cookMinutes || 0)) <= 25);
       const q = bookSearch.trim().toLowerCase();
       const matchSearch =
         !q ||
@@ -352,20 +478,10 @@ export default function App() {
     });
   }, [state.recipes, selectedFolder, bookSearch]);
 
-  const applyStoreBrandSavings = () => {
-    const nextMap = {};
-    cartItems.forEach((i) => {
-      nextMap[i.name] = true;
-    });
-    setState((p) => ({ ...p, storeBrandMap: nextMap }));
-    showToast('Swapped all items to store-brand pricing!');
-  };
-
-  const pushToKrogerCart = () => {
-    const payload = buildKrogerCartPayload(cartItems);
-    console.log('Kroger / Pay Less API payload:', payload);
-    showToast(`Prepared ${payload.items.length} items for ${state.store}!`);
-  };
+  const matchingCatalogIngs = useMemo(() => {
+    const q = ingredientSearch.trim().toLowerCase();
+    return ingredientCatalog.filter((i) => !q || i.name.toLowerCase().includes(q)).slice(0, 18);
+  }, [ingredientCatalog, ingredientSearch]);
 
   return (
     <div
@@ -375,10 +491,10 @@ export default function App() {
         color: isLight ? '#0F172A' : '#F8FAFC',
       }}
     >
-      {/* Top Glass Header */}
+      {/* Top Header */}
       <header
         className={`sticky top-0 z-20 px-4 pt-3.5 pb-3 border-b backdrop-blur-xl ${borderClass}`}
-        style={{ backgroundColor: isLight ? 'rgba(255,255,255,0.9)' : 'rgba(15,27,45,0.88)' }}
+        style={{ backgroundColor: isLight ? 'rgba(255,255,255,0.92)' : 'rgba(15,27,45,0.9)' }}
       >
         <div className="max-w-lg mx-auto space-y-2.5">
           <div className="flex items-center justify-between">
@@ -390,24 +506,22 @@ export default function App() {
                 N
               </div>
               <div>
-                <h1 className="text-base font-extrabold tracking-tight leading-none">
-                  NeatList
-                </h1>
+                <h1 className="text-base font-extrabold tracking-tight leading-none">NeatList</h1>
                 <p className={`text-[11px] mt-0.5 ${mutedText}`}>
-                  {state.household.length} people • {state.recipes.length} recipes
+                  {plannedMealsCount} meal{plannedMealsCount !== 1 ? 's' : ''} planned • {state.household.length} people
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setPinModalOpen(true)}
-                className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-rose-600 text-white shadow-sm hover:bg-rose-500 transition"
+                className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-rose-600 text-white"
               >
                 <Plus className="w-3.5 h-3.5" /> Pinterest
               </button>
               <button
                 onClick={() => setState((p) => ({ ...p, snapOnly: !p.snapOnly }))}
-                className="text-[11px] font-bold px-2.5 py-1.5 rounded-full border transition"
+                className="text-[11px] font-bold px-2.5 py-1.5 rounded-full border"
                 style={{
                   backgroundColor: state.snapOnly ? theme.accent : 'transparent',
                   color: state.snapOnly ? theme.accentText : theme.accent,
@@ -419,7 +533,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Live Budget Meter */}
           <div className="space-y-1">
             <div className="flex justify-between text-[11px] font-semibold">
               <span>
@@ -451,33 +564,56 @@ export default function App() {
         {/* Disclaimer */}
         <div className="rounded-2xl p-3 border border-amber-500/30 bg-amber-500/10 flex items-start gap-2.5 text-[11px]">
           <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-          <span className="leading-relaxed">
-            Always verify ingredient labels for allergies and final SNAP/EBT tags in your grocery
-            store app before pickup.
+          <span>
+            Always verify ingredient labels for allergies and final SNAP/EBT eligibility tags inside
+            your grocery store app before pickup.
           </span>
         </div>
 
         {/* PLAN TAB */}
         {tab === 'plan' && (
           <div className="space-y-4">
-            {/* Select Meal Slots */}
             <div
-              className={`rounded-2xl p-3 border ${borderClass} space-y-2`}
+              className={`rounded-2xl p-3 border ${borderClass} space-y-2.5`}
               style={{ backgroundColor: theme.card }}
             >
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" style={{ color: theme.accent }} />
-                  Include in List &amp; Cards
+                  Meal Slots on List
                 </span>
-                <button
-                  onClick={rerollUnlocked}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg"
-                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
-                >
-                  <RefreshCw className="w-3 h-3" /> Re-Roll
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => {
+                      setAutoFillBudgetInput(state.weeklyBudget || 150);
+                      setAutoFillModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg"
+                    style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                  >
+                    <Wand2 className="w-3 h-3" /> Auto-Fill
+                  </button>
+                  {plannedMealsCount > 0 && (
+                    <>
+                      <button
+                        onClick={rerollUnlocked}
+                        className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg border ${borderClass}`}
+                        title="Re-roll unlocked days"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                      </button>
+                      <button
+                        onClick={clearEntireList}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg border border-rose-500/40 text-rose-400"
+                        title="Clear entire list"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
+
               <div className="flex flex-wrap gap-1.5">
                 {MEAL_SLOTS.map((slot) => {
                   const active = state.activeSlots.includes(slot);
@@ -485,7 +621,7 @@ export default function App() {
                     <button
                       key={slot}
                       onClick={() => toggleSlot(slot)}
-                      className={`text-[11px] font-bold px-3 py-1.5 rounded-full border transition ${
+                      className={`text-[11px] font-bold px-3 py-1 rounded-full border ${
                         active ? '' : 'opacity-50'
                       }`}
                       style={{
@@ -502,22 +638,44 @@ export default function App() {
               </div>
             </div>
 
-            {/* Mon–Sun Breakdown Cards */}
+            {plannedMealsCount === 0 && (
+              <div
+                className={`rounded-2xl p-6 border border-dashed ${borderClass} text-center space-y-2.5`}
+                style={{ backgroundColor: theme.card }}
+              >
+                <p className="font-extrabold text-sm">Your weekly list is empty (0 meals)</p>
+                <p className={`text-xs ${mutedText}`}>
+                  Tap <strong>+ Create / Add</strong> on any day below to build a custom meal or
+                  generate an allergy-safe idea, or tap <strong>Auto-Fill</strong> to build a week
+                  close to your budget.
+                </p>
+              </div>
+            )}
+
             <div className="space-y-3">
               {state.plan.map((dayObj, dayIdx) => (
                 <div
                   key={dayObj.day}
-                  className={`rounded-2xl p-3.5 border ${borderClass} shadow-sm space-y-2.5`}
+                  className={`rounded-2xl p-3.5 border ${borderClass} space-y-2.5`}
                   style={{ backgroundColor: theme.card }}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase tracking-wider" style={{ color: theme.accent }}>
+                    <span
+                      className="text-xs font-extrabold uppercase tracking-wider"
+                      style={{ color: theme.accent }}
+                    >
                       {dayObj.day}
                     </span>
                     <button
-                      onClick={() => toggleLock(dayIdx)}
-                      className="p-1.5 rounded-lg hover:bg-white/10 transition"
-                      title={dayObj.locked ? 'Unlock day' : 'Lock day'}
+                      onClick={() =>
+                        setState((prev) => ({
+                          ...prev,
+                          plan: prev.plan.map((d, i) =>
+                            i === dayIdx ? { ...d, locked: !d.locked } : d
+                          ),
+                        }))
+                      }
+                      className="p-1.5 rounded-lg hover:bg-white/10"
                     >
                       {dayObj.locked ? (
                         <Lock className="w-4 h-4" style={{ color: theme.accent }} />
@@ -530,35 +688,65 @@ export default function App() {
                   <div className="space-y-2">
                     {state.activeSlots.map((slot) => {
                       const meal = dayObj.meals[slot];
-                      if (!meal) return null;
+                      if (!meal) {
+                        return (
+                          <div
+                            key={slot}
+                            className={`p-2.5 rounded-xl border border-dashed ${borderClass} flex items-center justify-between gap-2`}
+                          >
+                            <span className={`text-[11px] font-bold uppercase ${mutedText}`}>
+                              {slot}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={() => generateIdeaForSlot(dayIdx, slot)}
+                                className="text-[10px] font-bold px-2.5 py-1 rounded-lg border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/10"
+                              >
+                                Generate Idea
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setCreateMealSlot({ dayIdx, slot });
+                                  setCustomIngs([]);
+                                  setCustomInstructions('');
+                                  setIngredientSearch('');
+                                }}
+                                className="text-[10px] font-bold px-2.5 py-1 rounded-lg"
+                                style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                              >
+                                + Create
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      }
+
                       const conflicts = getRecipeConflicts(meal, state.household);
                       return (
-                        <button
+                        <div
                           key={slot}
-                          onClick={() =>
-                            setEditingSlot({
-                              dayIdx,
-                              slot,
-                              recipe: JSON.parse(JSON.stringify(meal)),
-                            })
-                          }
-                          className={`w-full text-left p-2.5 rounded-xl border ${borderClass} hover:opacity-95 transition flex items-start justify-between gap-2`}
+                          className={`p-2.5 rounded-xl border ${borderClass} flex items-start justify-between gap-2`}
                           style={{
                             backgroundColor: isLight
                               ? 'rgba(241,245,249,0.8)'
                               : 'rgba(8,16,28,0.45)',
                           }}
                         >
-                          <div className="space-y-0.5 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                          <button
+                            onClick={() =>
+                              setViewingRecipe({
+                                recipe: meal,
+                                dayIdx,
+                                slot,
+                                servings: meal.servings || 4,
+                              })
+                            }
+                            className="text-left flex-1 space-y-0.5"
+                          >
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`text-[10px] font-bold uppercase ${mutedText}`}>
                                 {slot}
                               </span>
-                              {meal.sourceUrl && (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">
-                                  PIN
-                                </span>
-                              )}
                               {conflicts.allergies.length > 0 && (
                                 <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold inline-flex items-center gap-0.5">
                                   <AlertTriangle className="w-2.5 h-2.5" /> Allergy
@@ -566,16 +754,20 @@ export default function App() {
                               )}
                             </div>
                             <p className="text-xs font-bold leading-snug">{meal.title}</p>
-                            <p className={`text-[10px] flex items-center gap-2 ${mutedText}`}>
-                              <span className="inline-flex items-center gap-0.5">
-                                <Clock className="w-2.5 h-2.5" /> {meal.prepMinutes}m
-                              </span>
-                              <span>{(meal.ingredients || []).length} ingredients</span>
-                              <span>Est. ${Number(meal.estimatedCost || 0).toFixed(2)}</span>
+                            <p className={`text-[10px] ${mutedText}`}>
+                              Serves {meal.servings || 4} • Prep {meal.prepMinutes}m • Cook{' '}
+                              {meal.cookMinutes || 0}m • Est. $
+                              {getRecipeScaledCost(meal, meal.servings || 4).toFixed(2)}
                             </p>
-                          </div>
-                          <Edit3 className={`w-3.5 h-3.5 shrink-0 mt-1 ${mutedText}`} />
-                        </button>
+                          </button>
+                          <button
+                            onClick={() => removeMealFromPlan(dayIdx, slot)}
+                            className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/20"
+                            title="Remove meal"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -595,11 +787,10 @@ export default function App() {
                 value={bookSearch}
                 onChange={(e) => setBookSearch(e.target.value)}
                 placeholder="Search 50+ recipes or ingredients..."
-                className={`w-full pl-9 pr-3 py-2 rounded-xl border ${borderClass} text-xs bg-black/20`}
+                className={`w-full pl-9 pr-3 py-2 rounded-xl border ${borderClass} text-xs ${inputBg}`}
               />
             </div>
 
-            {/* Folders / Lists */}
             <div className="flex gap-1.5 overflow-x-auto pb-1">
               {['All Recipes', ...state.folders].map((folder) => {
                 const active = selectedFolder === folder;
@@ -607,7 +798,7 @@ export default function App() {
                   <button
                     key={folder}
                     onClick={() => setSelectedFolder(folder)}
-                    className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full border transition"
+                    className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-3 py-1.5 rounded-full border"
                     style={{
                       backgroundColor: active ? theme.accent : 'transparent',
                       color: active ? theme.accentText : undefined,
@@ -620,17 +811,21 @@ export default function App() {
               })}
             </div>
 
-            {/* Create New Folder */}
             <div className="flex gap-2">
               <input
                 type="text"
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
-                placeholder="New folder name (e.g., Kid Favorites)"
-                className={`flex-1 px-3 py-2 rounded-xl border ${borderClass} text-xs bg-black/20`}
+                placeholder="New folder name..."
+                className={`flex-1 px-3 py-2 rounded-xl border ${borderClass} text-xs ${inputBg}`}
               />
               <button
-                onClick={addFolder}
+                onClick={() => {
+                  const clean = newFolderName.trim();
+                  if (!clean || state.folders.includes(clean)) return;
+                  setState((p) => ({ ...p, folders: [...p.folders, clean] }));
+                  setNewFolderName('');
+                }}
                 className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold"
                 style={{ backgroundColor: theme.accent, color: theme.accentText }}
               >
@@ -639,34 +834,55 @@ export default function App() {
             </div>
 
             <div className="space-y-2.5">
-              {filteredRecipes.map((r) => (
-                <div
-                  key={r.id}
-                  className={`rounded-2xl p-3 border ${borderClass} space-y-2`}
-                  style={{ backgroundColor: theme.card }}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-bold">{r.title}</p>
-                      <p className={`text-[10px] ${mutedText}`}>
-                        {r.mealType} • {r.prepMinutes}m • {(r.ingredients || []).length} items • Est. ${Number(r.estimatedCost).toFixed(2)}
-                      </p>
+              {filteredRecipes.map((r) => {
+                const conflicts = getRecipeConflicts(r, state.household);
+                return (
+                  <div
+                    key={r.id}
+                    className={`rounded-2xl p-3 border ${borderClass} space-y-2`}
+                    style={{ backgroundColor: theme.card }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        onClick={() => setViewingRecipe({ recipe: r, servings: r.servings || 4 })}
+                        className="text-left flex-1"
+                      >
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="text-xs font-bold">{r.title}</p>
+                          {conflicts.allergies.length > 0 && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold">
+                              Allergy
+                            </span>
+                          )}
+                        </div>
+                        <p className={`text-[10px] ${mutedText}`}>
+                          {r.mealType} • Prep {r.prepMinutes}m • Cook {r.cookMinutes || 0}m • Est. $
+                          {Number(r.estimatedCost).toFixed(2)}
+                        </p>
+                      </button>
+                      <select
+                        value={r.folder || 'All Recipes'}
+                        onChange={(e) =>
+                          setState((prev) => ({
+                            ...prev,
+                            recipes: prev.recipes.map((x) =>
+                              x.id === r.id ? { ...x, folder: e.target.value } : x
+                            ),
+                          }))
+                        }
+                        className={`text-[10px] px-2 py-1 rounded-lg border ${borderClass} ${inputBg}`}
+                      >
+                        <option value="All Recipes">All Recipes</option>
+                        {state.folders.map((f) => (
+                          <option key={f} value={f}>
+                            {f}
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                    <select
-                      value={r.folder || 'All Recipes'}
-                      onChange={(e) => assignRecipeFolder(r.id, e.target.value)}
-                      className={`text-[10px] px-2 py-1 rounded-lg border ${borderClass} bg-black/25`}
-                    >
-                      <option value="All Recipes">All Recipes</option>
-                      {state.folders.map((f) => (
-                        <option key={f} value={f}>
-                          {f}
-                        </option>
-                      ))}
-                    </select>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -688,70 +904,90 @@ export default function App() {
               </div>
               {summary.potentialSavings > 0.5 && (
                 <button
-                  onClick={applyStoreBrandSavings}
+                  onClick={() => {
+                    const nextMap = {};
+                    cartItems.forEach((i) => {
+                      nextMap[i.name] = true;
+                    });
+                    setState((p) => ({ ...p, storeBrandMap: nextMap }));
+                    showToast('Swapped all items to store-brand pricing!');
+                  }}
                   className="w-full py-2 rounded-xl text-xs font-bold border border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
                 >
                   Save ~${summary.potentialSavings.toFixed(2)} — Swap All to Store Brand
                 </button>
               )}
               <button
-                onClick={pushToKrogerCart}
-                className="w-full py-2.5 rounded-xl text-xs font-extrabold shadow-md"
+                onClick={() => {
+                  const payload = buildKrogerCartPayload(cartItems);
+                  console.log('Kroger API payload:', payload);
+                  showToast(`Prepared ${payload.items.length} items for ${state.store}!`);
+                }}
+                className="w-full py-2.5 rounded-xl text-xs font-extrabold"
                 style={{ backgroundColor: theme.accent, color: theme.accentText }}
               >
                 Push {cartItems.length} Items to {state.store}
               </button>
             </div>
 
-            {cartItems
-              .filter((i) => (state.snapOnly ? i.snapEligible : true))
-              .map((item) => {
-                const price = item.useStoreBrand ? item.storeBrandPrice : item.price;
-                return (
-                  <div
-                    key={item.name}
-                    className={`rounded-2xl p-3 border ${borderClass} flex items-center justify-between gap-2`}
-                    style={{ backgroundColor: theme.card }}
-                  >
-                    <button
-                      onClick={() =>
-                        setState((p) => ({
-                          ...p,
-                          checkedItems: {
-                            ...p.checkedItems,
-                            [item.name]: !p.checkedItems[item.name],
-                          },
-                        }))
-                      }
-                      className="flex items-start gap-2.5 text-left flex-1"
+            {cartItems.length === 0 ? (
+              <p className={`text-center text-xs py-6 ${mutedText}`}>
+                Your grocery cart is empty. Add meals on the Plan tab to populate it.
+              </p>
+            ) : (
+              cartItems
+                .filter((i) => (state.snapOnly ? i.snapEligible : true))
+                .map((item) => {
+                  const price = item.useStoreBrand ? item.storeBrandPrice : item.price;
+                  return (
+                    <div
+                      key={item.name}
+                      className={`rounded-2xl p-3 border ${borderClass} flex items-center justify-between gap-2`}
+                      style={{ backgroundColor: theme.card }}
                     >
-                      {item.checked ? (
-                        <CheckSquare className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
-                      ) : (
-                        <Square className={`w-4 h-4 shrink-0 mt-0.5 ${mutedText}`} />
-                      )}
-                      <div>
-                        <p className={`text-xs font-semibold ${item.checked ? 'line-through opacity-50' : ''}`}>
-                          {item.name} {item.count > 1 ? `×${item.count}` : ''}
-                        </p>
-                        <p className={`text-[10px] ${mutedText}`}>
-                          {item.aisle} • ${price.toFixed(2)} •{' '}
-                          {item.snapEligible ? 'SNAP ✓' : 'Non-SNAP'}
-                        </p>
-                      </div>
-                    </button>
-                    <a
-                      href={getWalmartSearchUrl(item.name)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-2 rounded-xl bg-white/10 hover:bg-white/20"
-                      title="Open in Walmart"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                );
-              })}
+                      <button
+                        onClick={() =>
+                          setState((p) => ({
+                            ...p,
+                            checkedItems: {
+                              ...p.checkedItems,
+                              [item.name]: !p.checkedItems[item.name],
+                            },
+                          }))
+                        }
+                        className="flex items-start gap-2.5 text-left flex-1"
+                      >
+                        {item.checked ? (
+                          <CheckSquare className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+                        ) : (
+                          <Square className={`w-4 h-4 shrink-0 mt-0.5 ${mutedText}`} />
+                        )}
+                        <div>
+                          <p
+                            className={`text-xs font-semibold ${
+                              item.checked ? 'line-through opacity-50' : ''
+                            }`}
+                          >
+                            {item.name} {item.count > 1 ? `×${item.count}` : ''}
+                          </p>
+                          <p className={`text-[10px] ${mutedText}`}>
+                            {item.aisle} • ${price.toFixed(2)} •{' '}
+                            {item.snapEligible ? 'SNAP ✓' : 'Non-SNAP'}
+                          </p>
+                        </div>
+                      </button>
+                      <a
+                        href={getWalmartSearchUrl(item.name)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-2 rounded-xl bg-white/10 hover:bg-white/20"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                  );
+                })
+            )}
           </div>
         )}
 
@@ -856,7 +1092,7 @@ export default function App() {
                 onChange={(e) =>
                   setState((p) => ({ ...p, weeklyBudget: Number(e.target.value) || 0 }))
                 }
-                className={`w-full px-3 py-2.5 rounded-xl border ${borderClass} bg-black/20 text-sm font-bold`}
+                className={`w-full px-3 py-2.5 rounded-xl border ${borderClass} ${inputBg} text-sm font-bold`}
               />
             </div>
 
@@ -870,7 +1106,7 @@ export default function App() {
                   <button
                     key={preset.id}
                     onClick={() => setState((p) => ({ ...p, themeId: preset.id }))}
-                    className="p-2.5 rounded-xl border text-xs font-semibold text-left transition"
+                    className="p-2.5 rounded-xl border text-xs font-semibold text-left"
                     style={{
                       backgroundColor: preset.card,
                       borderColor: state.themeId === preset.id ? preset.accent : 'transparent',
@@ -890,119 +1126,402 @@ export default function App() {
         )}
       </main>
 
-      {/* Full Recipe Detail & Ingredient Editor Modal */}
-      {editingSlot && (
+      {/* Auto-Fill Budget Prompt Modal */}
+      {autoFillModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div
+            className={`w-full max-w-sm rounded-2xl p-5 border ${borderClass} space-y-4`}
+            style={{ backgroundColor: theme.surface }}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-extrabold text-sm">Auto-Fill Week to Budget</h2>
+              <button onClick={() => setAutoFillModalOpen(false)}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className={`text-xs ${mutedText}`}>
+              Enter your target weekly budget. NeatList will search your allergy-safe recipes (no
+              duplicate dinners) and get as close to your budget as possible.
+            </p>
+            <div>
+              <label className="block text-[11px] font-bold mb-1">Weekly Budget ($)</label>
+              <input
+                type="number"
+                value={autoFillBudgetInput}
+                onChange={(e) => setAutoFillBudgetInput(e.target.value)}
+                className={`w-full px-3 py-2.5 rounded-xl border ${borderClass} ${inputBg} text-sm font-bold`}
+              />
+            </div>
+            <button
+              onClick={() => runAutoFillToBudget(autoFillBudgetInput)}
+              className="w-full py-2.5 rounded-xl text-xs font-extrabold"
+              style={{ backgroundColor: theme.accent, color: theme.accentText }}
+            >
+              Build Budget-Friendly Week
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Over-Budget Warning Modal */}
+      {budgetWarning && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div
+            className={`w-full max-w-sm rounded-2xl p-5 border border-rose-500/40 space-y-3`}
+            style={{ backgroundColor: theme.surface }}
+          >
+            <div className="flex items-center gap-2 text-rose-400">
+              <AlertTriangle className="w-5 h-5" />
+              <h2 className="font-extrabold text-sm">Over Weekly Budget Warning</h2>
+            </div>
+            <p className="text-xs leading-relaxed">
+              Adding <strong>{budgetWarning.recipeTitle}</strong> brings your estimated total to{' '}
+              <strong className="text-rose-400">${budgetWarning.projectedTotal.toFixed(2)}</strong>{' '}
+              (over your <strong>${budgetWarning.budget.toFixed(2)}</strong> budget).
+            </p>
+            <div className="space-y-2 pt-1">
+              <button
+                onClick={budgetWarning.onSwapStoreBrand}
+                className="w-full py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white"
+              >
+                Swap to Store Brands &amp; Add
+              </button>
+              <button
+                onClick={budgetWarning.onContinue}
+                className={`w-full py-2 rounded-xl text-xs font-bold border ${borderClass}`}
+              >
+                Continue Over Budget Anyway
+              </button>
+              <button
+                onClick={() => setBudgetWarning(null)}
+                className={`w-full py-2 rounded-xl text-xs font-semibold ${mutedText}`}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Full Clickable Recipe Detail + Servings Calculator Modal */}
+      {viewingRecipe && (() => {
+        const { recipe, dayIdx, slot, servings } = viewingRecipe;
+        const conflicts = getRecipeConflicts(recipe, state.household);
+        const scaledCost = getRecipeScaledCost(recipe, servings);
+        return (
+          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+              className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-4 border ${borderClass} space-y-4`}
+              style={{ backgroundColor: theme.surface }}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: theme.accent }}>
+                    {recipe.mealType} • Prep {recipe.prepMinutes}m • Cook {recipe.cookMinutes || 0}m
+                  </p>
+                  <h2 className="font-extrabold text-base">{recipe.title}</h2>
+                </div>
+                <button onClick={() => setViewingRecipe(null)} className="p-1">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {conflicts.allergies.length > 0 && (
+                <div className="rounded-xl p-3 bg-rose-600/20 border border-rose-500 text-rose-200 text-xs flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                  <span>
+                    <strong>Allergy Alert:</strong> {conflicts.allergies.join(', ')}
+                  </span>
+                </div>
+              )}
+
+              {/* Servings Calculator */}
+              <div
+                className={`rounded-xl p-3 border ${borderClass} flex items-center justify-between`}
+                style={{ backgroundColor: theme.card }}
+              >
+                <div>
+                  <p className="text-xs font-bold">Servings Calculator</p>
+                  <p className={`text-[10px] ${mutedText}`}>
+                    Est. ${scaledCost.toFixed(2)} (${(scaledCost / Math.max(1, servings)).toFixed(2)}/person)
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() =>
+                      setViewingRecipe((v) => ({ ...v, servings: Math.max(1, v.servings - 1) }))
+                    }
+                    className={`p-1.5 rounded-lg border ${borderClass}`}
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="font-extrabold text-sm w-6 text-center">{servings}</span>
+                  <button
+                    onClick={() =>
+                      setViewingRecipe((v) => ({ ...v, servings: v.servings + 1 }))
+                    }
+                    className={`p-1.5 rounded-lg border ${borderClass}`}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold">Ingredients (Scaled for {servings})</p>
+                {(recipe.ingredients || []).map((ing, i) => (
+                  <div
+                    key={i}
+                    className={`flex justify-between items-center text-xs px-3 py-2 rounded-xl border ${borderClass}`}
+                    style={{ backgroundColor: theme.card }}
+                  >
+                    <span>{ing.name}</span>
+                    <span className={`font-bold ${mutedText}`}>
+                      {formatScaledQty(ing.qty, recipe.servings || 4, servings)} {ing.unit || ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold">Instructions</p>
+                {recipe.instructions?.length ? (
+                  <ol className="list-decimal list-inside space-y-1.5 text-xs leading-relaxed opacity-90">
+                    {recipe.instructions.map((step, i) => (
+                      <li key={i}>{step}</li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className={`text-xs ${mutedText}`}>No instructions added for this recipe.</p>
+                )}
+              </div>
+
+              {dayIdx !== undefined && slot && (
+                <button
+                  onClick={() => {
+                    commitMealToPlan(dayIdx, slot, { ...recipe, servings });
+                    setViewingRecipe(null);
+                  }}
+                  className="w-full py-2.5 rounded-xl text-xs font-extrabold"
+                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                >
+                  Update {DAYS_OF_WEEK[dayIdx]} ({servings} Servings)
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Create a List / Search Ingredients Modal */}
+      {createMealSlot && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div
             className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-4 border ${borderClass} space-y-3`}
             style={{ backgroundColor: theme.surface }}
           >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: theme.accent }}>
-                  {DAYS_OF_WEEK[editingSlot.dayIdx]} • {editingSlot.slot}
-                </p>
-                <h2 className="font-extrabold text-base leading-tight">
-                  {editingSlot.recipe.title}
-                </h2>
-              </div>
-              <button
-                onClick={() => setEditingSlot(null)}
-                className="p-1.5 rounded-lg hover:bg-white/10"
-              >
+            <div className="flex items-center justify-between">
+              <h2 className="font-extrabold text-sm">
+                Create {createMealSlot.slot} — {DAYS_OF_WEEK[createMealSlot.dayIdx]}
+              </h2>
+              <button onClick={() => setCreateMealSlot(null)}>
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-xs font-bold">Full Ingredients ({editingSlot.recipe.ingredients.length})</p>
-              {editingSlot.recipe.ingredients.map((ing, idx) => (
-                <div
-                  key={idx}
-                  className={`flex items-center gap-2 p-2 rounded-xl border ${borderClass}`}
+            <div className="relative">
+              <Search className={`w-4 h-4 absolute left-3 top-2.5 ${mutedText}`} />
+              <input
+                value={ingredientSearch}
+                onChange={(e) => setIngredientSearch(e.target.value)}
+                placeholder="Search ingredients to add..."
+                className={`w-full pl-9 pr-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+              {matchingCatalogIngs.map((ing) => (
+                <button
+                  key={ing.name}
+                  onClick={() => setCustomIngs((prev) => [...prev, { ...ing }])}
+                  className={`text-[10px] font-semibold px-2.5 py-1 rounded-full border ${borderClass} hover:opacity-80`}
                   style={{ backgroundColor: theme.card }}
                 >
-                  <input
-                    value={ing.name}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setEditingSlot((prev) => ({
-                        ...prev,
-                        recipe: {
-                          ...prev.recipe,
-                          ingredients: prev.recipe.ingredients.map((x, i) =>
-                            i === idx ? { ...x, name: val } : x
-                          ),
-                        },
-                      }));
-                    }}
-                    className="flex-1 bg-transparent text-xs font-medium outline-none"
-                  />
-                  <input
-                    value={ing.qty || '1'}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setEditingSlot((prev) => ({
-                        ...prev,
-                        recipe: {
-                          ...prev.recipe,
-                          ingredients: prev.recipe.ingredients.map((x, i) =>
-                            i === idx ? { ...x, qty: val } : x
-                          ),
-                        },
-                      }));
-                    }}
-                    className="w-16 bg-black/20 rounded px-1.5 py-1 text-[11px] text-center"
-                  />
-                  <button
-                    onClick={() => removeIngredientFromEditing(idx)}
-                    className="p-1 rounded hover:bg-rose-500/20 text-rose-400"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                  + {ing.name} (${ing.price.toFixed(2)})
+                </button>
               ))}
             </div>
 
-            {/* Add Ingredient Row */}
-            <div className="flex gap-1.5 pt-1">
-              <input
-                placeholder="Add ingredient..."
-                value={newIngName}
-                onChange={(e) => setNewIngName(e.target.value)}
-                className={`flex-1 px-2.5 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
+            {customIngs.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-[11px] font-bold">Selected ({customIngs.length})</p>
+                {customIngs.map((ing, i) => (
+                  <div
+                    key={i}
+                    className={`flex justify-between items-center px-2.5 py-1.5 rounded-lg border ${borderClass} text-xs`}
+                    style={{ backgroundColor: theme.card }}
+                  >
+                    <span>{ing.name}</span>
+                    <button
+                      onClick={() => setCustomIngs((prev) => prev.filter((_, idx) => idx !== i))}
+                      className="text-rose-400"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-[11px] font-bold mb-1">
+                Instructions (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={customInstructions}
+                onChange={(e) => setCustomInstructions(e.target.value)}
+                placeholder="Optional cooking steps..."
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
               />
-              <input
-                placeholder="Qty"
-                value={newIngQty}
-                onChange={(e) => setNewIngQty(e.target.value)}
-                className={`w-16 px-2 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs text-center`}
-              />
-              <button
-                onClick={addIngredientToEditing}
-                className="px-3 py-2 rounded-xl text-xs font-bold"
-                style={{ backgroundColor: theme.accent, color: theme.accentText }}
-              >
-                +
-              </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-2">
-              <button
-                onClick={() => saveEditedRecipe(false)}
-                className={`py-2.5 rounded-xl text-xs font-bold border ${borderClass}`}
-              >
-                Just This Week
-              </button>
-              <button
-                onClick={() => saveEditedRecipe(true)}
-                className="py-2.5 rounded-xl text-xs font-extrabold"
-                style={{ backgroundColor: theme.accent, color: theme.accentText }}
-              >
-                Save Permanently
+            {!saveCustomPrompt ? (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => handleAddCustomMeal(false)}
+                  className={`py-2.5 rounded-xl text-xs font-bold border ${borderClass}`}
+                >
+                  Add to Week Only
+                </button>
+                <button
+                  onClick={() => setSaveCustomPrompt(true)}
+                  className="py-2.5 rounded-xl text-xs font-extrabold"
+                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                >
+                  Save to Recipe Book
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2 pt-1 border-t border-white/10">
+                <label className="block text-[11px] font-bold">
+                  Recipe Name (Required to Save)
+                </label>
+                <input
+                  value={customRecipeName}
+                  onChange={(e) => setCustomRecipeName(e.target.value)}
+                  placeholder="e.g., Mom's Cheesy Skillet"
+                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                />
+                <button
+                  disabled={!customRecipeName.trim()}
+                  onClick={() => handleAddCustomMeal(true)}
+                  className="w-full py-2.5 rounded-xl text-xs font-extrabold disabled:opacity-40"
+                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                >
+                  Save Recipe &amp; Add to Week
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Labeled Family Member Add/Edit Modal */}
+      {memberModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={saveMember}
+            className={`w-full max-w-md rounded-2xl p-4 border ${borderClass} space-y-3`}
+            style={{ backgroundColor: theme.surface }}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-extrabold text-sm">
+                {memberForm.id ? 'Edit Family Member' : 'Add Family Member'}
+              </h2>
+              <button type="button" onClick={() => setMemberModalOpen(false)}>
+                <X className="w-4 h-4" />
               </button>
             </div>
-          </div>
+            <div>
+              <label className="block text-[11px] font-bold mb-1">Name</label>
+              <input
+                required
+                placeholder="e.g., Kid 1"
+                value={memberForm.name}
+                onChange={(e) => setMemberForm((p) => ({ ...p, name: e.target.value }))}
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] font-bold mb-1">Role</label>
+                <select
+                  value={memberForm.role}
+                  onChange={(e) => setMemberForm((p) => ({ ...p, role: e.target.value }))}
+                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                >
+                  <option>Adult</option>
+                  <option>Teen</option>
+                  <option>Kid</option>
+                  <option>Toddler</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold mb-1">Spice Tolerance</label>
+                <select
+                  value={memberForm.spiceTolerance}
+                  onChange={(e) => setMemberForm((p) => ({ ...p, spiceTolerance: e.target.value }))}
+                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                >
+                  <option>None</option>
+                  <option>Mild</option>
+                  <option>Medium</option>
+                  <option>Spicy</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold mb-1">
+                Allergies (comma separated)
+              </label>
+              <input
+                placeholder="e.g., Peanuts, Shellfish"
+                value={memberForm.allergies}
+                onChange={(e) => setMemberForm((p) => ({ ...p, allergies: e.target.value }))}
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold mb-1">
+                Dislikes (comma separated)
+              </label>
+              <input
+                placeholder="e.g., Mushrooms, Onions"
+                value={memberForm.dislikes}
+                onChange={(e) => setMemberForm((p) => ({ ...p, dislikes: e.target.value }))}
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold mb-1">
+                Favorites (comma separated)
+              </label>
+              <input
+                placeholder="e.g., Tacos, Mac & Cheese"
+                value={memberForm.favorites}
+                onChange={(e) => setMemberForm((p) => ({ ...p, favorites: e.target.value }))}
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl text-xs font-extrabold"
+              style={{ backgroundColor: theme.accent, color: theme.accentText }}
+            >
+              Save Member
+            </button>
+          </form>
         </div>
       )}
 
@@ -1016,56 +1535,85 @@ export default function App() {
           >
             <div className="flex items-center justify-between">
               <h2 className="font-extrabold text-sm">Send Recipe from Pinterest</h2>
-              <button type="button" onClick={() => setPinModalOpen(false)} className="p-1">
+              <button type="button" onClick={() => setPinModalOpen(false)}>
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <input
-              required
-              placeholder="Recipe Title"
-              value={pinForm.title}
-              onChange={(e) => setPinForm((p) => ({ ...p, title: e.target.value }))}
-              className={`w-full px-3 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
-            />
-            <input
-              type="url"
-              placeholder="Pinterest URL (optional)"
-              value={pinForm.pinUrl}
-              onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
-              className={`w-full px-3 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={pinForm.targetDayIdx}
-                onChange={(e) => setPinForm((p) => ({ ...p, targetDayIdx: e.target.value }))}
-                className={`px-3 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
-              >
-                {DAYS_OF_WEEK.map((d, i) => (
-                  <option key={d} value={i}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={pinForm.mealType}
-                onChange={(e) => setPinForm((p) => ({ ...p, mealType: e.target.value }))}
-                className={`px-3 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
-              >
-                {MEAL_SLOTS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+            <div>
+              <label className="block text-[11px] font-bold mb-1">Recipe Title</label>
+              <input
+                required
+                placeholder="e.g., Creamy Tuscan Chicken"
+                value={pinForm.title}
+                onChange={(e) => setPinForm((p) => ({ ...p, title: e.target.value }))}
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
             </div>
-            <textarea
-              rows={4}
-              required
-              placeholder={"Paste ingredients (one per line):\n2 lb chicken breast\n1 jar alfredo sauce"}
-              value={pinForm.rawIngredients}
-              onChange={(e) => setPinForm((p) => ({ ...p, rawIngredients: e.target.value }))}
-              className={`w-full px-3 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
-            />
+            <div>
+              <label className="block text-[11px] font-bold mb-1">Pinterest URL (Optional)</label>
+              <input
+                type="url"
+                placeholder="https://www.pinterest.com/pin/..."
+                value={pinForm.pinUrl}
+                onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] font-bold mb-1">Day</label>
+                <select
+                  value={pinForm.targetDayIdx}
+                  onChange={(e) => setPinForm((p) => ({ ...p, targetDayIdx: e.target.value }))}
+                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                >
+                  {DAYS_OF_WEEK.map((d, i) => (
+                    <option key={d} value={i}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold mb-1">Meal Slot</label>
+                <select
+                  value={pinForm.mealType}
+                  onChange={(e) => setPinForm((p) => ({ ...p, mealType: e.target.value }))}
+                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                >
+                  {MEAL_SLOTS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold mb-1">
+                Ingredients (one per line)
+              </label>
+              <textarea
+                rows={3}
+                required
+                placeholder={"2 lb chicken breast\n1 jar alfredo sauce"}
+                value={pinForm.rawIngredients}
+                onChange={(e) => setPinForm((p) => ({ ...p, rawIngredients: e.target.value }))}
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold mb-1">
+                Instructions (Optional)
+              </label>
+              <textarea
+                rows={2}
+                placeholder="One step per line..."
+                value={pinForm.instructionsText}
+                onChange={(e) => setPinForm((p) => ({ ...p, instructionsText: e.target.value }))}
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+            </div>
             <button
               type="submit"
               className="w-full py-2.5 rounded-xl text-xs font-extrabold"
@@ -1077,84 +1625,10 @@ export default function App() {
         </div>
       )}
 
-      {/* Family Member Add/Edit Modal */}
-      {memberModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <form
-            onSubmit={saveMember}
-            className={`w-full max-w-md rounded-2xl p-4 border ${borderClass} space-y-3`}
-            style={{ backgroundColor: theme.surface }}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-extrabold text-sm">
-                {memberForm.id ? 'Edit Family Member' : 'Add Family Member'}
-              </h2>
-              <button type="button" onClick={() => setMemberModalOpen(false)} className="p-1">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <input
-              required
-              placeholder="Name"
-              value={memberForm.name}
-              onChange={(e) => setMemberForm((p) => ({ ...p, name: e.target.value }))}
-              className={`w-full px-3 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={memberForm.role}
-                onChange={(e) => setMemberForm((p) => ({ ...p, role: e.target.value }))}
-                className={`px-3 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
-              >
-                <option>Adult</option>
-                <option>Teen</option>
-                <option>Kid</option>
-                <option>Toddler</option>
-              </select>
-              <select
-                value={memberForm.spiceTolerance}
-                onChange={(e) => setMemberForm((p) => ({ ...p, spiceTolerance: e.target.value }))}
-                className={`px-3 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
-              >
-                <option>None</option>
-                <option>Mild</option>
-                <option>Medium</option>
-                <option>Spicy</option>
-              </select>
-            </div>
-            <input
-              placeholder="Allergies (comma separated)"
-              value={memberForm.allergies}
-              onChange={(e) => setMemberForm((p) => ({ ...p, allergies: e.target.value }))}
-              className={`w-full px-3 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
-            />
-            <input
-              placeholder="Dislikes (comma separated)"
-              value={memberForm.dislikes}
-              onChange={(e) => setMemberForm((p) => ({ ...p, dislikes: e.target.value }))}
-              className={`w-full px-3 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
-            />
-            <input
-              placeholder="Favorites (comma separated)"
-              value={memberForm.favorites}
-              onChange={(e) => setMemberForm((p) => ({ ...p, favorites: e.target.value }))}
-              className={`w-full px-3 py-2 rounded-xl border ${borderClass} bg-black/20 text-xs`}
-            />
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl text-xs font-extrabold"
-              style={{ backgroundColor: theme.accent, color: theme.accentText }}
-            >
-              Save Member
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Bottom Mobile Navigation */}
+      {/* Bottom Navigation */}
       <nav
         className={`fixed bottom-0 inset-x-0 border-t backdrop-blur-xl flex justify-around py-2.5 z-30 ${borderClass}`}
-        style={{ backgroundColor: isLight ? 'rgba(255,255,255,0.94)' : 'rgba(15,27,45,0.94)' }}
+        style={{ backgroundColor: isLight ? 'rgba(255,255,255,0.95)' : 'rgba(15,27,45,0.95)' }}
       >
         {[
           { id: 'plan', label: 'Plan', icon: Calendar },
@@ -1166,7 +1640,7 @@ export default function App() {
           <button
             key={id}
             onClick={() => setTab(id)}
-            className="flex flex-col items-center gap-0.5 text-[10px] font-bold transition"
+            className="flex flex-col items-center gap-0.5 text-[10px] font-bold"
             style={{ color: tab === id ? theme.accent : isLight ? '#64748B' : '#94A3B8' }}
           >
             <Icon className="w-5 h-5" />

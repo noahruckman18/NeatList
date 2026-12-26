@@ -6,6 +6,21 @@ body {
   font-family: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif;
 }
 
+/* Fix native <select> / <option> contrast in dark themes */
+html.dark select,
+html.dark select option {
+  color-scheme: dark;
+  background-color: #0F1B2D;
+  color: #F8FAFC;
+}
+
+html.light select,
+html.light select option {
+  color-scheme: light;
+  background-color: #FFFFFF;
+  color: #0F172A;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
