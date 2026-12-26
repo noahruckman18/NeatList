@@ -1,23 +1,18 @@
-# NeatList PWA (v1.0)
+# NeatList PWA (v3.0)
 
-Mobile-first **Family Meal Planner & Grocery Cart Sync** app built by **NTB Development** (a division of **NTB Enterprises LLC**).
+Polished, mobile-first **Family Meal Planner, Recipe Book & Grocery Cart Sync** app built by **NTB Development** (a division of **NTB Enterprises LLC**).
 
-## Key Features
-- **5-Person Household Profiles:** Track allergies (hard exclude), dislikes (soft exclude), favorites, and spice tolerance.
-- **7-Day Meal Generator:** Covers Breakfast, Lunch, Dinner, and Snacks with **Lock / Re-Roll** support.
-- **Budget Cap Meter:** Live weekly grocery budget progress bar with one-tap **Store-Brand Swap** savings.
-- **SNAP / EBT Eligible Toggle:** Filters eligible items and shows a split checkout summary (**SNAP-Eligible** vs. **Non-SNAP**).
-- **Send Recipes from Pinterest to NeatList:** Paste any Pinterest pin URL or recipe text inside the **Import from Pinterest** modal to parse ingredients, auto-estimate pricing & SNAP eligibility, and add the meal directly to your 7-day plan and grocery cart.
-- **Offline Grocery Checklist:** Works offline via `localStorage` with **Pay Less / Kroger Cart API** payload builder and **Walmart** deep-link search.
-- **Customizable Theme Engine:** Defaults to **NTB Development** Navy (`#0B1626`) & Cyan (`#00B4D8`).
+## What's New in v3.0
+- **50 Hardcoded Family-Friendly Recipes:** Full coverage across Breakfast, Lunch, Dinner, and Snacks with realistic ingredients, prep times, aisle tags, store-brand pricing, and SNAP/EBT eligibility.
+- **Full Recipe Detail & Ingredient Editor:** Tap any meal card to view all ingredients, add/remove/edit quantities or swap items, and choose **"Just This Week"** vs. **"Update Saved Recipe Permanently"**.
+- **Selectable Meal Slots:** Toggle which meals you are planning (**Breakfast**, **Lunch**, **Dinner**, **Snacks**) — Monday–Sunday cards automatically update to show each selected meal slot.
+- **Recipe Book & Folders:** Browse and search all 50+ recipes, create custom folders/lists, and keep a dedicated **Pinterest** folder for saved pin imports.
+- **Editable Household Profiles:** Add, edit, and remove family members with allergies, dislikes, favorites, and spice levels — recipes automatically show **Allergy** or **Dislike** warnings.
+- **Modern JobForge-Inspired Design:** Glassmorphic cards, sleek gradients, customizable theme presets defaulting to **NTB Development** Navy (`#0B1626`) & Cyan (`#00B4D8`), plus a crisp **Clean Light** mode.
+- **GitHub Pages Ready:** `.github/workflows/deploy.yml` includes the required `environment: github-pages` block.
 
 ## Quick Start
 ```bash
 npm install
 npm run dev
 ```
-
-## Live Pay Less / Kroger Cart API Setup
-1. Register a free developer account at https://developer.kroger.com
-2. Obtain your OAuth Client ID and Secret.
-3. Connect your OAuth token inside `src/services/groceryAdapter.js` -> `buildKrogerCartPayload()`.

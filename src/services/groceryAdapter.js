@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'neatlist_pwa_state_v1';
+const STORAGE_KEY = 'neatlist_pwa_state_v3';
 
 export function loadState(fallback) {
   try {
@@ -21,26 +21,19 @@ export function getWalmartSearchUrl(itemName) {
   return `https://www.walmart.com/search?q=${encodeURIComponent(itemName)}`;
 }
 
-/**
- * Prepares the free Kroger / Pay Less Cart API payload (POST /v1/cart/add).
- * Connect your free developer.kroger.com OAuth token in your Supabase Edge Function or backend proxy.
- */
 export function buildKrogerCartPayload(items) {
   return {
     items: items
       .filter((item) => !item.inPantry)
       .map((item) => ({
         upc: item.upc || 'PENDING_LOOKUP',
-        quantity: item.qty || 1,
+        quantity: item.count || 1,
         modality: 'PICKUP',
         description: item.name,
       })),
   };
 }
 
-/**
- * Parses a Pinterest recipe URL / pasted ingredient lines into a NeatList recipe object.
- */
 export function parsePinterestRecipe({ title, pinUrl, mealType, prepMinutes, rawIngredients }) {
   const lines = rawIngredients
     .split('\n')
@@ -49,13 +42,14 @@ export function parsePinterestRecipe({ title, pinUrl, mealType, prepMinutes, raw
 
   const ingredients = lines.map((line) => ({
     name: line,
+    qty: '1',
     aisle: 'Pantry',
-    price: 3.5,
-    storeBrandPrice: 2.75,
+    price: 3.49,
+    storeBrandPrice: 2.69,
     snapEligible: !/(paper towel|foil|soap|napkin|detergent|baggie)/i.test(line),
   }));
 
-  const estimatedCost = ingredients.reduce((sum, i) => sum + i.price, 0);
+  const estimatedCost = Number(ingredients.reduce((sum, i) => sum + i.price, 0).toFixed(2));
 
   return {
     id: `pin-${Date.now()}`,
@@ -63,11 +57,40 @@ export function parsePinterestRecipe({ title, pinUrl, mealType, prepMinutes, raw
     mealType: mealType || 'Dinner',
     prepMinutes: Number(prepMinutes) || 25,
     estimatedCost,
-    budgetFriendly: estimatedCost <= 25,
+    budgetFriendly: estimatedCost <= 22,
     allergens: [],
     tags: ['Pinterest'],
-    sourceUrl: pinUrl.trim(),
+    sourceUrl: (pinUrl || '').trim(),
+    folder: 'Pinterest',
     ingredients,
+  };
+}
+
+export function getRecipeConflicts(recipe, household) {
+  if (!recipe || !household) return { allergies: [], dislikes: [] };
+  const text = [
+    recipe.title,
+    ...(recipe.allergens || []),
+    ...(recipe.ingredients || []).map((i) => i.name),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  const allergies = new Set();
+  const dislikes = new Set();
+
+  household.forEach((m) => {
+    (m.allergies || []).forEach((a) => {
+      if (a && text.includes(a.toLowerCase())) allergies.add(`${a} (${m.name})`);
+    });
+    (m.dislikes || []).forEach((d) => {
+      if (d && text.includes(d.toLowerCase())) dislikes.add(`${d} (${m.name})`);
+    });
+  });
+
+  return {
+    allergies: Array.from(allergies),
+    dislikes: Array.from(dislikes),
   };
 }
 
@@ -78,8 +101,8 @@ export function computeCartSummary(cartItems, snapOnly) {
 
   const getPrice = (item) => (item.useStoreBrand ? item.storeBrandPrice : item.price);
 
-  const snapTotal = snapItems.reduce((sum, i) => sum + getPrice(i) * (i.qty || 1), 0);
-  const nonSnapTotal = nonSnapItems.reduce((sum, i) => sum + getPrice(i) * (i.qty || 1), 0);
+  const snapTotal = snapItems.reduce((sum, i) => sum + getPrice(i) * (i.count || 1), 0);
+  const nonSnapTotal = nonSnapItems.reduce((sum, i) => sum + getPrice(i) * (i.count || 1), 0);
 
   return {
     snapItems,
@@ -88,7 +111,7 @@ export function computeCartSummary(cartItems, snapOnly) {
     nonSnapTotal,
     displayTotal: snapOnly ? snapTotal : snapTotal + nonSnapTotal,
     potentialSavings: active.reduce(
-      (sum, i) => sum + (i.price - i.storeBrandPrice) * (i.qty || 1),
+      (sum, i) => sum + (i.price - i.storeBrandPrice) * (i.count || 1),
       0
     ),
   };
