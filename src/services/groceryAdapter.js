@@ -43,8 +43,7 @@ export function buildKrogerCartPayload(items) {
  */
 export function parsePinterestRecipe({ title, pinUrl, mealType, prepMinutes, rawIngredients }) {
   const lines = rawIngredients
-    .split('
-')
+    .split('\n')
     .map((l) => l.trim().replace(/^[-*•]\s*/, ''))
     .filter(Boolean);
 
