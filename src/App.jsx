@@ -148,7 +148,39 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
-  const [state, setState] = useState(() => loadState(getDefaultWorkspace()));
+  const backfillRecipeMacros = (workspace) => {
+    const seedById = new Map(RECIPE_POOL.map((r) => [r.id, r]));
+    const seedByTitle = new Map(RECIPE_POOL.map((r) => [r.title.toLowerCase(), r]));
+
+    const enrich = (r) => {
+      if (!r) return r;
+      const match = seedById.get(r.id) || seedByTitle.get((r.title || '').toLowerCase());
+      if (!match) return r;
+      return {
+        ...r,
+        macros: r.macros || match.macros,
+        tags: Array.from(new Set([...(r.tags || []), ...(match.tags || [])])),
+      };
+    };
+
+    const existingRecipes = (workspace.recipes || []).map(enrich);
+    const existingIds = new Set(existingRecipes.map((r) => r.id));
+    const missingSeed = RECIPE_POOL.filter((r) => !existingIds.has(r.id));
+
+    return {
+      ...workspace,
+      recipes: [...existingRecipes, ...missingSeed],
+      folders: Array.from(new Set([...(workspace.folders || []), ...DEFAULT_FOLDERS])),
+      plan: (workspace.plan || []).map((d) => ({
+        ...d,
+        meals: Object.fromEntries(
+          Object.entries(d.meals || {}).map(([slot, m]) => [slot, enrich(m)])
+        ),
+      })),
+    };
+  };
+
+  const [state, setState] = useState(() => backfillRecipeMacros(loadState(getDefaultWorkspace())));
   const syncTimerRef = useRef(null);
 
   const [tab, setTab] = useState('plan');
@@ -251,7 +283,7 @@ export default function App() {
         .maybeSingle();
 
       if (!error && data?.data && Object.keys(data.data).length > 0) {
-        setState((prev) => ({ ...prev, ...data.data }));
+        setState((prev) => backfillRecipeMacros({ ...prev, ...data.data }));
         showToast('Synced your saved account data!');
       }
     } catch (err) {
@@ -1583,17 +1615,28 @@ export default function App() {
                   Save ~${summary.potentialSavings.toFixed(2)} — Swap All to Store Brand
                 </button>
               )}
-              <button
-                onClick={() => {
-                  const payload = buildKrogerCartPayload(cartItems);
-                  console.log('Kroger API payload:', payload);
-                  showToast(`Prepared ${payload.items.length} items for ${state.store}!`);
-                }}
-                className="w-full py-2.5 rounded-xl text-xs font-extrabold"
-                style={{ backgroundColor: theme.accent, color: theme.accentText }}
-              >
-                Push {cartItems.length} Items to {state.store}
-              </button>
+              {state.krogerConnected ? (
+                <button
+                  onClick={() => {
+                    const payload = buildKrogerCartPayload(cartItems);
+                    console.log('Kroger ClickList API payload:', payload);
+                    showToast(
+                      `Prepared ${payload.items.length} items for Kroger ClickList${
+                        state.krogerStoreId ? ` (Store #${state.krogerStoreId})` : ''
+                      }!`
+                    );
+                  }}
+                  className="w-full py-2.5 rounded-xl text-xs font-extrabold"
+                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                >
+                  Push {cartItems.length} Items to Kroger ClickList
+                </button>
+              ) : (
+                <p className={`text-[11px] text-center py-1 ${mutedText}`}>
+                  Connect <strong>Kroger ClickList</strong> in <strong>Settings</strong> to enable
+                  one-tap cart push.
+                </p>
+              )}
             </div>
 
             {cartItems.length === 0 ? (
@@ -1813,6 +1856,84 @@ export default function App() {
                   </button>
                 </div>
               )}
+            </div>
+
+            <div
+              className={`rounded-2xl p-4 border ${borderClass} space-y-3`}
+              style={{ backgroundColor: theme.card }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold">Kroger ClickList Integration</p>
+                  <p className={`text-[10px] ${mutedText}`}>
+                    Connect your Kroger / Pay Less account to push recipes &amp; ingredients straight
+                    to your pickup cart.
+                  </p>
+                </div>
+                <span
+                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                    state.krogerConnected
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-white/15 opacity-70'
+                  }`}
+                >
+                  {state.krogerConnected ? 'Connected' : 'Not Connected'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className={`block text-[10px] font-bold mb-1 ${mutedText}`}>
+                    Kroger / Pay Less Store ID (optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g., 02100456"
+                    value={state.krogerStoreId || ''}
+                    onChange={(e) => setState((p) => ({ ...p, krogerStoreId: e.target.value }))}
+                    className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                  />
+                </div>
+                <div>
+                  <label className={`block text-[10px] font-bold mb-1 ${mutedText}`}>
+                    API Client ID (developer.kroger.com)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Optional for live OAuth"
+                    value={state.krogerClientId || ''}
+                    onChange={(e) => setState((p) => ({ ...p, krogerClientId: e.target.value }))}
+                    className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2">
+                {state.krogerConnected ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setState((p) => ({ ...p, krogerConnected: false }));
+                      showToast('Disconnected Kroger ClickList.');
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl border border-rose-500/40 text-rose-400 text-xs font-bold"
+                  >
+                    Disconnect
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setState((p) => ({ ...p, krogerConnected: true }));
+                      showToast('Kroger ClickList connected! Push button enabled in Cart.');
+                    }}
+                    className="px-4 py-1.5 rounded-xl text-xs font-extrabold"
+                    style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                  >
+                    Connect Kroger ClickList
+                  </button>
+                )}
+              </div>
             </div>
 
             <div
