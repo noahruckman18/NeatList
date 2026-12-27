@@ -193,6 +193,46 @@ export default function App() {
   const [selectedFolder, setSelectedFolder] = useState('All Recipes');
   const [newFolderName, setNewFolderName] = useState('');
   const [bookView, setBookView] = useState('mine'); // 'mine' | 'community'
+  const [storeResults, setStoreResults] = useState([]);
+
+  const handleFindKrogerStores = async (zip) => {
+    const cleanZip = (zip || '').trim();
+    if (cleanZip.length !== 5) {
+      showToast('Enter a valid 5-digit ZIP code.');
+      return;
+    }
+
+    try {
+      showToast(`Searching stores near ${cleanZip}...`);
+      const res = await fetch(
+        `https://qsudzimahgzeamahewkw.supabase.co/functions/v1/kroger-locations?zip=${encodeURIComponent(cleanZip)}`
+      );
+
+      if (!res.ok) {
+        throw new Error(`Store lookup failed (${res.status})`);
+      }
+
+      const data = await res.json();
+      const liveStores = data.stores || [];
+
+      if (liveStores.length === 0) {
+        showToast(`No Pay Less / Kroger stores found near ${cleanZip}.`);
+        setStoreResults([]);
+        return;
+      }
+
+      setStoreResults(liveStores);
+      setState((p) => ({
+        ...p,
+        krogerStoreId: liveStores[0].id,
+        krogerStoreName: liveStores[0].name,
+      }));
+      showToast(`Found ${liveStores.length} stores near ${cleanZip}!`);
+    } catch (err) {
+      console.error('Kroger store lookup error:', err);
+      showToast('Could not reach live store search. Check your Edge Function deployment.');
+    }
+  };
   const [communityRecipes, setCommunityRecipes] = useState([]);
   const [communityLoading, setCommunityLoading] = useState(false);
   const [shareCustomToCommunity, setShareCustomToCommunity] = useState(false);
@@ -1864,14 +1904,14 @@ export default function App() {
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold">Kroger ClickList Integration</p>
+                  <p className="text-xs font-bold">Pay Less / Kroger ClickList</p>
                   <p className={`text-[10px] ${mutedText}`}>
-                    Connect your Kroger / Pay Less account to push recipes &amp; ingredients straight
-                    to your pickup cart.
+                    Enter your ZIP code to pick your local store, then sign in to push ingredients
+                    straight to your pickup cart.
                   </p>
                 </div>
                 <span
-                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${
                     state.krogerConnected
                       ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                       : 'border-white/15 opacity-70'
@@ -1881,32 +1921,61 @@ export default function App() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label className={`block text-[10px] font-bold mb-1 ${mutedText}`}>
-                    Kroger / Pay Less Store ID (optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g., 02100456"
-                    value={state.krogerStoreId || ''}
-                    onChange={(e) => setState((p) => ({ ...p, krogerStoreId: e.target.value }))}
-                    className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-                  />
-                </div>
-                <div>
-                  <label className={`block text-[10px] font-bold mb-1 ${mutedText}`}>
-                    API Client ID (developer.kroger.com)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Optional for live OAuth"
-                    value={state.krogerClientId || ''}
-                    onChange={(e) => setState((p) => ({ ...p, krogerClientId: e.target.value }))}
-                    className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-                  />
-                </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={5}
+                  placeholder="Enter ZIP code (e.g., 47905)"
+                  value={state.krogerZip || ''}
+                  onChange={(e) =>
+                    setState((p) => ({
+                      ...p,
+                      krogerZip: e.target.value.replace(/[^0-9]/g, '').slice(0, 5),
+                    }))
+                  }
+                  className={`flex-1 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                />
+                <button
+                  type="button"
+                  onClick={() => handleFindKrogerStores(state.krogerZip || '')}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold border border-white/15 hover:bg-white/10 shrink-0"
+                >
+                  Find Stores
+                </button>
               </div>
+
+              {storeResults.length > 0 && (
+                <div className="space-y-1.5">
+                  <label className={`block text-[10px] font-bold ${mutedText}`}>
+                    Select Your Store
+                  </label>
+                  <select
+                    value={state.krogerStoreId || ''}
+                    onChange={(e) => {
+                      const chosen = storeResults.find((s) => s.id === e.target.value);
+                      setState((p) => ({
+                        ...p,
+                        krogerStoreId: chosen?.id || '',
+                        krogerStoreName: chosen?.name || '',
+                      }));
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                  >
+                    <option value="">-- Choose a nearby store --</option>
+                    {storeResults.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} — {s.address}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {state.krogerStoreName && (
+                <p className="text-[11px] font-semibold text-emerald-400">
+                  Selected Store: {state.krogerStoreName}
+                </p>
+              )}
 
               <div className="flex items-center justify-end gap-2">
                 {state.krogerConnected ? (
@@ -1914,7 +1983,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setState((p) => ({ ...p, krogerConnected: false }));
-                      showToast('Disconnected Kroger ClickList.');
+                      showToast('Disconnected Pay Less / Kroger ClickList.');
                     }}
                     className="px-3.5 py-1.5 rounded-xl border border-rose-500/40 text-rose-400 text-xs font-bold"
                   >
@@ -1923,14 +1992,15 @@ export default function App() {
                 ) : (
                   <button
                     type="button"
+                    disabled={!state.krogerStoreId}
                     onClick={() => {
                       setState((p) => ({ ...p, krogerConnected: true }));
-                      showToast('Kroger ClickList connected! Push button enabled in Cart.');
+                      showToast('Pay Less / Kroger connected! Push button enabled in Cart.');
                     }}
-                    className="px-4 py-1.5 rounded-xl text-xs font-extrabold"
+                    className="px-4 py-1.5 rounded-xl text-xs font-extrabold disabled:opacity-40"
                     style={{ backgroundColor: theme.accent, color: theme.accentText }}
                   >
-                    Connect Kroger ClickList
+                    Connect Pay Less / Kroger
                   </button>
                 )}
               </div>
