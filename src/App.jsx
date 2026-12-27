@@ -549,6 +549,61 @@ export default function App() {
     showToast(`Added "${recipe.title}" to My Book!`);
   };
 
+  const deleteRecipeFromBook = (recipe) => {
+    setState((prev) => ({
+      ...prev,
+      recipes: prev.recipes.filter((r) => r.id !== recipe.id),
+      plan: prev.plan.map((d) => ({
+        ...d,
+        meals: Object.fromEntries(
+          Object.entries(d.meals || {}).map(([slot, m]) => [
+            slot,
+            m && m.id === recipe.id ? null : m,
+          ])
+        ),
+      })),
+    }));
+    if (recipe.sharedToCommunity && recipe.communityId && supabase && user) {
+      supabase
+        .from('community_recipes')
+        .delete()
+        .eq('id', recipe.communityId)
+        .eq('author_id', user.id)
+        .then(() => fetchCommunityRecipes());
+    }
+    showToast(`Deleted "${recipe.title}" from My Book.`);
+  };
+
+  const handleFetchPinterestUrl = async () => {
+    const rawUrl = (pinForm.pinUrl || '').trim();
+    if (!rawUrl) {
+      showToast('Paste a Pinterest or recipe URL first.');
+      return;
+    }
+    try {
+      showToast('Fetching recipe from Pinterest...');
+      const res = await fetch(
+        `https://qsudzimahgzeamahewkw.supabase.co/functions/v1/pinterest-import?url=${encodeURIComponent(rawUrl)}`
+      );
+      if (!res.ok) throw new Error(`Import failed (${res.status})`);
+      const data = await res.json();
+      setPinForm((p) => ({
+        ...p,
+        title: data.title || p.title,
+        rawIngredients: Array.isArray(data.ingredients)
+          ? data.ingredients.join('\n')
+          : p.rawIngredients,
+        instructionsText: Array.isArray(data.instructions)
+          ? data.instructions.join('\n')
+          : p.instructionsText,
+      }));
+      showToast('Pulled recipe title, ingredients & instructions!');
+    } catch (err) {
+      console.warn('Pinterest fetch failed:', err);
+      showToast('Could not auto-fetch that link. Deploy pinterest-import or paste details below.');
+    }
+  };
+
   const handleLogout = async () => {
     if (supabase) await supabase.auth.signOut();
     setUser(null);
@@ -1586,7 +1641,16 @@ export default function App() {
                         ))}
                       </select>
                     </div>
-                    <div className="flex items-center justify-end">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => deleteRecipeFromBook(r)}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full border border-rose-500/40 text-rose-400 hover:bg-rose-500/15"
+                        title="Delete recipe from My Book"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Delete</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -2568,13 +2632,22 @@ export default function App() {
               onChange={(e) => setPinForm((p) => ({ ...p, title: e.target.value }))}
               className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
             />
-            <input
-              type="url"
-              placeholder="Pinterest URL (optional)"
-              value={pinForm.pinUrl}
-              onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
-              className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-            />
+            <div className="flex gap-2">
+              <input
+                type="url"
+                placeholder="Paste Pinterest or recipe URL..."
+                value={pinForm.pinUrl}
+                onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
+                className={`flex-1 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+              <button
+                type="button"
+                onClick={handleFetchPinterestUrl}
+                className="px-3 py-2 rounded-xl text-xs font-extrabold border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/15 shrink-0"
+              >
+                Fetch
+              </button>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <select
                 value={pinForm.targetDayIdx}

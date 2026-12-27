@@ -1,7 +1,7 @@
 -- ============================================================================
 -- NEATLIST PWA — SUPABASE POSTGRESQL SCHEMA & ROW-LEVEL SECURITY (RLS)
 -- Engineered by NTB Development (NTB Enterprises LLC)
--- Paste and run this once in your Supabase Dashboard -> SQL Editor.
+-- Safe to re-run anytime in Supabase Dashboard -> SQL Editor.
 -- ============================================================================
 
 create table if not exists public.user_workspaces (
@@ -12,21 +12,17 @@ create table if not exists public.user_workspaces (
 
 alter table public.user_workspaces enable row level security;
 
+drop policy if exists "Users can view their own workspace" on public.user_workspaces;
 create policy "Users can view their own workspace"
-  on public.user_workspaces
-  for select
-  using (auth.uid() = user_id);
+  on public.user_workspaces for select using (auth.uid() = user_id);
 
+drop policy if exists "Users can insert their own workspace" on public.user_workspaces;
 create policy "Users can insert their own workspace"
-  on public.user_workspaces
-  for insert
-  with check (auth.uid() = user_id);
+  on public.user_workspaces for insert with check (auth.uid() = user_id);
 
+drop policy if exists "Users can update their own workspace" on public.user_workspaces;
 create policy "Users can update their own workspace"
-  on public.user_workspaces
-  for update
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  on public.user_workspaces for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- Shared sitewide Community Recipe Book
 create table if not exists public.community_recipes (
@@ -49,17 +45,14 @@ create table if not exists public.community_recipes (
 
 alter table public.community_recipes enable row level security;
 
+drop policy if exists "Anyone can read community recipes" on public.community_recipes;
 create policy "Anyone can read community recipes"
-  on public.community_recipes
-  for select
-  using (true);
+  on public.community_recipes for select using (true);
 
+drop policy if exists "Authenticated users can share recipes" on public.community_recipes;
 create policy "Authenticated users can share recipes"
-  on public.community_recipes
-  for insert
-  with check (auth.uid() = author_id);
+  on public.community_recipes for insert with check (auth.uid() = author_id);
 
+drop policy if exists "Authors can delete their own shared recipes" on public.community_recipes;
 create policy "Authors can delete their own shared recipes"
-  on public.community_recipes
-  for delete
-  using (auth.uid() = author_id);
+  on public.community_recipes for delete using (auth.uid() = author_id);
