@@ -24,7 +24,7 @@ async function resolveUpc(
   originalName: string,
   storeId: string,
   accessToken: string
-): Promise<{ upc?: string; originalName: string; reason?: string }> {
+): Promise<{ upc?: string; originalName: string; reason?: string; status?: number }> {
   const cleaned = cleanSearchTerm(originalName);
   if (!cleaned) return { originalName, reason: 'empty search term' };
 
@@ -38,9 +38,13 @@ async function resolveUpc(
   for (const term of attempts) {
     try {
       const prodRes = await fetch(
-        `https://api.kroger.com/v1/products?filter.term=${encodeURIComponent(term)}&filter.locationId=${storeId}&filter.fulfillment=csp&filter.limit=5`,
+        `https://api.kroger.com/v1/products?filter.term=${encodeURIComponent(term)}&filter.locationId=${storeId}&filter.limit=5`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
+
+      if (prodRes.status === 401) {
+        return { originalName, reason: 'unauthorized', status: 401 };
+      }
       if (!prodRes.ok) continue;
 
       const prodData = await prodRes.json();
@@ -49,7 +53,7 @@ async function resolveUpc(
 
       foundAnyProduct = true;
 
-      // Pick the first candidate available for curbside pickup and not out of stock
+      // Prefer the first product available for curbside pickup and not out of stock
       const available = products.find((p: any) => {
         const item = p?.items?.[0];
         const curbsideOk = item?.fulfillment?.curbside !== false;
@@ -93,6 +97,14 @@ serve(async (req) => {
         }))
       )
     );
+
+    // If Kroger returned 401 on lookups, surface a real session-expired error
+    if (results.some((r) => r.status === 401)) {
+      return new Response(
+        JSON.stringify({ error: 'Kroger session expired. Reconnect in Settings.' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     const cartItems = results
       .filter((r) => Boolean(r.upc))
