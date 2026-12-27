@@ -38,6 +38,7 @@ jobs:
             supabase functions deploy kroger-locations --no-verify-jwt
             supabase functions deploy pinterest-import --no-verify-jwt
             supabase functions deploy kroger-auth --no-verify-jwt
+            supabase functions deploy kroger-cart-push --no-verify-jwt
           else
             echo "Supabase secrets not configured — skipping Edge Function deploy."
           fi
