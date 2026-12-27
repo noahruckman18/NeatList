@@ -24,30 +24,51 @@ async function resolveUpc(
   originalName: string,
   storeId: string,
   accessToken: string
-): Promise<{ upc?: string; originalName: string }> {
+): Promise<{ upc?: string; originalName: string; reason?: string }> {
   const cleaned = cleanSearchTerm(originalName);
-  if (!cleaned) return { originalName };
+  if (!cleaned) return { originalName, reason: 'empty search term' };
 
   const words = cleaned.split(' ');
   const attempts = [cleaned];
   if (words.length > 2) attempts.push(words.slice(-2).join(' '));
   if (words.length > 1) attempts.push(words[words.length - 1]);
 
+  let foundAnyProduct = false;
+
   for (const term of attempts) {
     try {
       const prodRes = await fetch(
-        `https://api.kroger.com/v1/products?filter.term=${encodeURIComponent(term)}&filter.locationId=${storeId}&filter.limit=1`,
+        `https://api.kroger.com/v1/products?filter.term=${encodeURIComponent(term)}&filter.locationId=${storeId}&filter.fulfillment=csp&filter.limit=5`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
       if (!prodRes.ok) continue;
+
       const prodData = await prodRes.json();
-      const upc = prodData?.data?.[0]?.upc;
-      if (upc) return { upc, originalName };
+      const products = prodData?.data || [];
+      if (products.length === 0) continue;
+
+      foundAnyProduct = true;
+
+      // Pick the first candidate available for curbside pickup and not out of stock
+      const available = products.find((p: any) => {
+        const item = p?.items?.[0];
+        const curbsideOk = item?.fulfillment?.curbside !== false;
+        const stockOk = item?.inventory?.stockLevel !== 'TEMPORARILY_OUT_OF_STOCK';
+        return p?.upc && curbsideOk && stockOk;
+      });
+
+      if (available) {
+        return { upc: available.upc, originalName };
+      }
     } catch {
       continue;
     }
   }
-  return { originalName };
+
+  return {
+    originalName,
+    reason: foundAnyProduct ? 'out of stock / not available for pickup' : 'no match found',
+  };
 }
 
 serve(async (req) => {
@@ -77,7 +98,9 @@ serve(async (req) => {
       .filter((r) => Boolean(r.upc))
       .map((r) => ({ upc: r.upc!, quantity: r.quantity, modality: 'PICKUP' }));
 
-    const skipped = results.filter((r) => !r.upc).map((r) => r.originalName);
+    const skipped = results
+      .filter((r) => !r.upc)
+      .map((r) => ({ name: r.originalName, reason: r.reason || 'no match found' }));
 
     if (cartItems.length === 0) {
       return new Response(
