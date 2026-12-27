@@ -1766,14 +1766,45 @@ export default function App() {
               )}
               {state.krogerConnected ? (
                 <button
-                  onClick={() => {
-                    const payload = buildKrogerCartPayload(cartItems);
-                    console.log('Kroger ClickList API payload:', payload);
-                    showToast(
-                      `Prepared ${payload.items.length} items for Kroger ClickList${
-                        state.krogerStoreId ? ` (Store #${state.krogerStoreId})` : ''
-                      }!`
-                    );
+                  onClick={async () => {
+                    if (!state.krogerAccessToken) {
+                      showToast('Please reconnect Pay Less / Kroger in Settings.');
+                      return;
+                    }
+                    try {
+                      showToast('Matching ingredients & pushing to Kroger...');
+                      const res = await fetch(
+                        'https://qsudzimahgzeamahewkw.supabase.co/functions/v1/kroger-cart-push',
+                        {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            accessToken: state.krogerAccessToken,
+                            storeId: state.krogerStoreId,
+                            items: cartItems.map((i) => ({
+                              name: i.name || i.ingredient || i.label,
+                              quantity: i.quantity || 1,
+                            })),
+                          }),
+                        }
+                      );
+                      const data = await res.json();
+                      if (!res.ok) {
+                        showToast(
+                          res.status === 401
+                            ? 'Kroger session expired. Reconnect in Settings.'
+                            : data.error || 'Could not push items to Kroger cart.'
+                        );
+                        return;
+                      }
+                      showToast(
+                        `Added ${data.added} items to your Kroger cart!` +
+                          (data.skipped?.length ? ` (${data.skipped.length} unmatched)` : '')
+                      );
+                    } catch (err) {
+                      console.error('Kroger cart push error:', err);
+                      showToast('Could not reach kroger-cart-push Edge Function.');
+                    }
                   }}
                   className="w-full py-2.5 rounded-xl text-xs font-extrabold"
                   style={{ backgroundColor: theme.accent, color: theme.accentText }}
