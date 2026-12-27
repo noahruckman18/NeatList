@@ -831,6 +831,11 @@ export default function App() {
       const matchFolder =
         selectedFolder === 'All Recipes' ||
         r.folder === selectedFolder ||
+        (r.tags || []).includes(selectedFolder) ||
+        (selectedFolder === 'High-Protein / Low-Carb' &&
+          r.macros &&
+          r.macros.protein >= 28 &&
+          r.macros.carbs <= 15) ||
         (selectedFolder === 'Budget Meals' && r.budgetFriendly) ||
         (selectedFolder === 'Quick Weeknights' && r.prepMinutes + (r.cookMinutes || 0) <= 25);
       const q = bookSearch.trim().toLowerCase();
@@ -1247,6 +1252,12 @@ export default function App() {
                                       {meal.cookMinutes || 0}m • Est. $
                                       {getRecipeScaledCost(meal, meal.servings || 4).toFixed(2)}
                                     </p>
+                                    {meal.macros && (
+                                      <p className="text-[10px] font-semibold text-cyan-400">
+                                        {meal.macros.calories} cal • {meal.macros.protein}g P •{' '}
+                                        {meal.macros.carbs}g C • {meal.macros.fat}g F
+                                      </p>
+                                    )}
                                   </button>
                                   <button
                                     onClick={() => removeMealFromPlan(dayIdx, slot)}
@@ -1464,6 +1475,24 @@ export default function App() {
                           {r.mealType} • Prep {r.prepMinutes}m • Cook {r.cookMinutes || 0}m • Est. $
                           {Number(r.estimatedCost).toFixed(2)}
                         </p>
+                        {r.macros && (
+                          <p className="text-[10px] font-semibold text-cyan-400 mt-0.5">
+                            {r.macros.calories} cal • {r.macros.protein}g P • {r.macros.carbs}g C •{' '}
+                            {r.macros.fat}g F
+                          </p>
+                        )}
+                        {(r.tags || []).length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {r.tags.slice(0, 3).map((t) => (
+                              <span
+                                key={t}
+                                className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-white/10"
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </button>
                       <select
                         value={r.folder || 'All Recipes'}
@@ -2048,6 +2077,29 @@ export default function App() {
                   </button>
                 </div>
               </div>
+
+              {recipe.macros && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-bold">Macros (Per Serving)</p>
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    {[
+                      { label: 'Calories', val: `${recipe.macros.calories}`, color: 'text-amber-400' },
+                      { label: 'Protein', val: `${recipe.macros.protein}g`, color: 'text-emerald-400' },
+                      { label: 'Carbs', val: `${recipe.macros.carbs}g`, color: 'text-cyan-400' },
+                      { label: 'Fat', val: `${recipe.macros.fat}g`, color: 'text-rose-400' },
+                    ].map((m) => (
+                      <div
+                        key={m.label}
+                        className={`rounded-xl p-2 border ${borderClass}`}
+                        style={{ backgroundColor: theme.card }}
+                      >
+                        <p className={`text-sm font-black ${m.color}`}>{m.val}</p>
+                        <p className={`text-[9px] uppercase font-bold ${mutedText}`}>{m.label}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <p className="text-xs font-bold">Ingredients (Scaled for {servings})</p>

@@ -99,7 +99,7 @@ export const INITIAL_HOUSEHOLD = [
   },
 ];
 
-export const DEFAULT_FOLDERS = ['Favorites', 'Pinterest', 'Quick Weeknights', 'Budget Meals'];
+export const DEFAULT_FOLDERS = ['Favorites', 'Pinterest', 'High-Protein / Low-Carb', 'Toddler-Friendly', 'Quick Weeknights', 'Budget Meals'];
 export const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 
@@ -116,7 +116,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Pancakes",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -159,11 +160,17 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Preheat oven to 425\u00b0F and grease a rimmed baking sheet.",
+      "Preheat oven to 425°F and grease a rimmed baking sheet.",
       "Whisk pancake mix, eggs, and water per box directions until just combined.",
-      "Pour batter onto the sheet pan, top with diced apples, and bake 12\u201315 minutes until golden.",
+      "Pour batter onto the sheet pan, top with diced apples, and bake 12–15 minutes until golden.",
       "Slice into squares and serve warm with maple syrup."
-    ]
+    ],
+    "macros": {
+      "calories": 350,
+      "protein": 24,
+      "carbs": 44,
+      "fat": 12
+    }
   },
   {
     "id": "b02",
@@ -213,9 +220,15 @@ export const RECIPE_POOL = [
     "instructions": [
       "Whisk eggs with a pinch of salt and pepper in a bowl.",
       "Melt butter in a nonstick skillet over medium-low heat.",
-      "Pour in eggs and gently fold until softly set, about 3\u20134 minutes.",
+      "Pour in eggs and gently fold until softly set, about 3–4 minutes.",
       "Toast bread, spread with butter, and serve alongside eggs."
-    ]
+    ],
+    "macros": {
+      "calories": 385,
+      "protein": 24,
+      "carbs": 44,
+      "fat": 18
+    }
   },
   {
     "id": "b03",
@@ -229,7 +242,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Quick",
-      "No-Cook"
+      "No-Cook",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -266,7 +280,13 @@ export const RECIPE_POOL = [
       "Wash, hull, and slice strawberries.",
       "Spoon half the yogurt into bowls or cups.",
       "Layer strawberries and granola, then top with remaining yogurt and berries."
-    ]
+    ],
+    "macros": {
+      "calories": 310,
+      "protein": 14,
+      "carbs": 44,
+      "fat": 12
+    }
   },
   {
     "id": "b04",
@@ -279,7 +299,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -316,7 +337,13 @@ export const RECIPE_POOL = [
       "Bake biscuits according to package directions.",
       "Cook sausage patties in a skillet over medium heat until browned through.",
       "Split warm biscuits and layer with sausage and a slice of cheddar cheese."
-    ]
+    ],
+    "macros": {
+      "calories": 345,
+      "protein": 14,
+      "carbs": 34,
+      "fat": 18
+    }
   },
   {
     "id": "b05",
@@ -367,7 +394,13 @@ export const RECIPE_POOL = [
       "Bring 4 cups water to a boil, then stir in oats and reduce heat to low.",
       "Simmer 5 minutes, stirring occasionally.",
       "Dice apples and fold into oatmeal with brown sugar and cinnamon."
-    ]
+    ],
+    "macros": {
+      "calories": 310,
+      "protein": 14,
+      "carbs": 44,
+      "fat": 12
+    }
   },
   {
     "id": "b06",
@@ -426,7 +459,13 @@ export const RECIPE_POOL = [
       "Dice ham and warm briefly in a skillet.",
       "Pour in whisked eggs and scramble until just cooked.",
       "Divide eggs and ham among tortillas, sprinkle with cheese, and roll tightly."
-    ]
+    ],
+    "macros": {
+      "calories": 385,
+      "protein": 24,
+      "carbs": 44,
+      "fat": 18
+    }
   },
   {
     "id": "b07",
@@ -439,7 +478,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -475,8 +515,14 @@ export const RECIPE_POOL = [
     "instructions": [
       "Slice bread into thick strips.",
       "Whisk eggs, milk, and cinnamon in a shallow dish.",
-      "Dip bread strips and cook on a buttered griddle 2\u20133 minutes per side until golden."
-    ]
+      "Dip bread strips and cook on a buttered griddle 2–3 minutes per side until golden."
+    ],
+    "macros": {
+      "calories": 350,
+      "protein": 24,
+      "carbs": 44,
+      "fat": 12
+    }
   },
   {
     "id": "b08",
@@ -528,7 +574,13 @@ export const RECIPE_POOL = [
       "Toast bread slices until lightly crisp.",
       "Spread generously with peanut butter.",
       "Top with sliced bananas and serve immediately."
-    ]
+    ],
+    "macros": {
+      "calories": 345,
+      "protein": 14,
+      "carbs": 44,
+      "fat": 18
+    }
   },
   {
     "id": "b09",
@@ -542,7 +594,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Quick",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -578,7 +631,13 @@ export const RECIPE_POOL = [
     "instructions": [
       "Slice and toast bagels.",
       "Serve with cream cheese and fresh sliced strawberries on the side."
-    ]
+    ],
+    "macros": {
+      "calories": 345,
+      "protein": 14,
+      "carbs": 44,
+      "fat": 18
+    }
   },
   {
     "id": "b10",
@@ -628,7 +687,13 @@ export const RECIPE_POOL = [
       "Cook hash browns in an oiled skillet over medium-high heat until crispy.",
       "Push potatoes aside, scramble eggs in the pan, then stir together.",
       "Top with cheddar cheese, cover 1 minute to melt, and serve."
-    ]
+    ],
+    "macros": {
+      "calories": 385,
+      "protein": 24,
+      "carbs": 34,
+      "fat": 18
+    }
   },
   {
     "id": "b11",
@@ -641,7 +706,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -667,9 +733,15 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Prepare muffin mix per box directions.",
-      "Bake in greased muffin tin at 400\u00b0F for 15\u201318 minutes.",
+      "Bake in greased muffin tin at 400°F for 15–18 minutes.",
       "Serve warm with rinsed fresh blueberries."
-    ]
+    ],
+    "macros": {
+      "calories": 310,
+      "protein": 14,
+      "carbs": 34,
+      "fat": 12
+    }
   },
   {
     "id": "b12",
@@ -716,10 +788,16 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Preheat oven to 350\u00b0F and grease a 12-cup muffin tin.",
+      "Preheat oven to 350°F and grease a 12-cup muffin tin.",
       "Divide chopped spinach and cheese among the cups.",
       "Whisk eggs with salt/pepper, pour into cups, and bake 18 minutes."
-    ]
+    ],
+    "macros": {
+      "calories": 385,
+      "protein": 24,
+      "carbs": 34,
+      "fat": 18
+    }
   },
   {
     "id": "l01",
@@ -733,7 +811,9 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Cheese Quesadillas",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "High-Protein",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -769,8 +849,14 @@ export const RECIPE_POOL = [
     "instructions": [
       "Heat a skillet over medium heat.",
       "Layer cheese and diced chicken onto half of each tortilla and fold over.",
-      "Cook 2\u20133 minutes per side until golden and melted."
-    ]
+      "Cook 2–3 minutes per side until golden and melted."
+    ],
+    "macros": {
+      "calories": 455,
+      "protein": 32,
+      "carbs": 44,
+      "fat": 21
+    }
   },
   {
     "id": "l02",
@@ -784,7 +870,9 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Quick",
-      "No-Cook"
+      "No-Cook",
+      "High-Protein",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -829,7 +917,13 @@ export const RECIPE_POOL = [
     "instructions": [
       "Lay tortillas flat and layer turkey, cheddar, and lettuce.",
       "Roll tightly and slice diagonally to serve."
-    ]
+    ],
+    "macros": {
+      "calories": 455,
+      "protein": 32,
+      "carbs": 44,
+      "fat": 21
+    }
   },
   {
     "id": "l03",
@@ -843,7 +937,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Kid-Friendly",
-      "Budget"
+      "Budget",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -879,7 +974,13 @@ export const RECIPE_POOL = [
     "instructions": [
       "Warm tomato soup in a saucepan over medium heat.",
       "Butter bread slices, place cheese inside, and grill until golden on both sides."
-    ]
+    ],
+    "macros": {
+      "calories": 415,
+      "protein": 22,
+      "carbs": 44,
+      "fat": 21
+    }
   },
   {
     "id": "l04",
@@ -892,7 +993,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -926,10 +1028,16 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Preheat oven to 350\u00b0F. Slice rolls in half horizontally.",
+      "Preheat oven to 350°F. Slice rolls in half horizontally.",
       "Layer ham and Swiss cheese, replace top rolls, and brush with melted butter.",
       "Cover with foil and bake 12 minutes until warm and melty."
-    ]
+    ],
+    "macros": {
+      "calories": 415,
+      "protein": 22,
+      "carbs": 34,
+      "fat": 21
+    }
   },
   {
     "id": "l05",
@@ -943,7 +1051,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Mac & Cheese",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -979,7 +1088,13 @@ export const RECIPE_POOL = [
     "instructions": [
       "Boil macaroni per box instructions, drain, and stir in cheese sauce.",
       "Serve with crunchy baby carrots and ranch dip."
-    ]
+    ],
+    "macros": {
+      "calories": 415,
+      "protein": 22,
+      "carbs": 34,
+      "fat": 21
+    }
   },
   {
     "id": "l06",
@@ -992,7 +1107,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1028,8 +1144,14 @@ export const RECIPE_POOL = [
     "instructions": [
       "Split English muffins on a baking sheet and toast lightly.",
       "Spread pizza sauce and top with shredded mozzarella.",
-      "Bake at 400\u00b0F for 8\u201310 minutes until bubbly."
-    ]
+      "Bake at 400°F for 8–10 minutes until bubbly."
+    ],
+    "macros": {
+      "calories": 415,
+      "protein": 22,
+      "carbs": 34,
+      "fat": 21
+    }
   },
   {
     "id": "l07",
@@ -1042,7 +1164,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Quick"
+      "Quick",
+      "High-Protein"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1087,7 +1210,13 @@ export const RECIPE_POOL = [
     "instructions": [
       "Chop romaine lettuce and toss with Caesar dressing.",
       "Top with sliced chicken strips and croutons."
-    ]
+    ],
+    "macros": {
+      "calories": 420,
+      "protein": 32,
+      "carbs": 34,
+      "fat": 15
+    }
   },
   {
     "id": "l08",
@@ -1103,7 +1232,8 @@ export const RECIPE_POOL = [
     ],
     "tags": [
       "Quick",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1139,7 +1269,13 @@ export const RECIPE_POOL = [
     "instructions": [
       "Spread peanut butter on one slice of bread and jelly on the other.",
       "Press together, trim crusts if desired, and cut into halves."
-    ]
+    ],
+    "macros": {
+      "calories": 415,
+      "protein": 22,
+      "carbs": 44,
+      "fat": 21
+    }
   },
   {
     "id": "l09",
@@ -1189,8 +1325,14 @@ export const RECIPE_POOL = [
     "instructions": [
       "Spread tortilla chips on a parchment-lined baking sheet.",
       "Dollop warm refried beans over chips and sprinkle generously with cheese.",
-      "Bake at 375\u00b0F for 7\u20138 minutes until melted."
-    ]
+      "Bake at 375°F for 7–8 minutes until melted."
+    ],
+    "macros": {
+      "calories": 415,
+      "protein": 22,
+      "carbs": 44,
+      "fat": 21
+    }
   },
   {
     "id": "l10",
@@ -1204,7 +1346,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Warm",
-      "Budget"
+      "Budget",
+      "High-Protein"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1231,7 +1374,13 @@ export const RECIPE_POOL = [
     "instructions": [
       "Heat soup in a saucepan until simmering.",
       "Serve in bowls with saltine crackers on the side."
-    ]
+    ],
+    "macros": {
+      "calories": 420,
+      "protein": 32,
+      "carbs": 34,
+      "fat": 15
+    }
   },
   {
     "id": "l11",
@@ -1280,7 +1429,13 @@ export const RECIPE_POOL = [
     "instructions": [
       "Drain tuna and mix with mayonnaise, salt, and pepper.",
       "Serve chilled with butter crackers."
-    ]
+    ],
+    "macros": {
+      "calories": 455,
+      "protein": 32,
+      "carbs": 34,
+      "fat": 21
+    }
   },
   {
     "id": "l12",
@@ -1293,7 +1448,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1328,8 +1484,14 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Layer pepperoni and mozzarella on tortillas.",
-      "Roll tightly, slice into pinwheels, and bake 8 minutes at 375\u00b0F."
-    ]
+      "Roll tightly, slice into pinwheels, and bake 8 minutes at 375°F."
+    ],
+    "macros": {
+      "calories": 415,
+      "protein": 22,
+      "carbs": 44,
+      "fat": 21
+    }
   },
   {
     "id": "l13",
@@ -1343,7 +1505,9 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "No-Cook",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "High-Protein",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1387,7 +1551,13 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Arrange turkey, cheese cubes, crackers, and washed grapes on plates."
-    ]
+    ],
+    "macros": {
+      "calories": 455,
+      "protein": 32,
+      "carbs": 34,
+      "fat": 21
+    }
   },
   {
     "id": "d01",
@@ -1401,7 +1571,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Tacos",
-      "Sheet-Pan Meals"
+      "Sheet-Pan Meals",
+      "High-Protein"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1444,11 +1615,17 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Preheat oven to 400\u00b0F. Slice chicken into strips and toss with oil and fajita seasoning.",
-      "Roast on a sheet pan for 18\u201320 minutes until cooked through.",
+      "Preheat oven to 400°F. Slice chicken into strips and toss with oil and fajita seasoning.",
+      "Roast on a sheet pan for 18–20 minutes until cooked through.",
       "Cook rice per package instructions and warm black beans.",
       "Build bowls with rice, beans, chicken, and shredded cheddar."
-    ]
+    ],
+    "macros": {
+      "calories": 535,
+      "protein": 40,
+      "carbs": 46,
+      "fat": 24
+    }
   },
   {
     "id": "d02",
@@ -1462,7 +1639,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Pasta",
-      "Budget"
+      "Budget",
+      "High-Protein"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1507,8 +1685,14 @@ export const RECIPE_POOL = [
     "instructions": [
       "Boil ziti pasta until al dente and drain.",
       "Stir pasta with marinara sauce and half the mozzarella in a baking dish.",
-      "Top with remaining cheese and bake at 375\u00b0F for 20 minutes alongside garlic bread."
-    ]
+      "Top with remaining cheese and bake at 375°F for 20 minutes alongside garlic bread."
+    ],
+    "macros": {
+      "calories": 495,
+      "protein": 30,
+      "carbs": 46,
+      "fat": 24
+    }
   },
   {
     "id": "d03",
@@ -1522,7 +1706,9 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Tacos",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "High-Protein",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1577,7 +1763,13 @@ export const RECIPE_POOL = [
       "Brown ground turkey in a skillet over medium-high heat.",
       "Stir in taco seasoning and water; simmer 5 minutes.",
       "Warm taco shells in the oven and serve with lettuce and sour cream."
-    ]
+    ],
+    "macros": {
+      "calories": 535,
+      "protein": 40,
+      "carbs": 36,
+      "fat": 24
+    }
   },
   {
     "id": "d04",
@@ -1591,7 +1783,9 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Pasta",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "High-Protein",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1637,7 +1831,13 @@ export const RECIPE_POOL = [
       "Boil spaghetti until tender and drain.",
       "Simmer frozen meatballs in marinara sauce 15 minutes until heated through.",
       "Serve over pasta topped with grated Parmesan."
-    ]
+    ],
+    "macros": {
+      "calories": 495,
+      "protein": 30,
+      "carbs": 46,
+      "fat": 24
+    }
   },
   {
     "id": "d05",
@@ -1651,7 +1851,9 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Chicken Strips",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "High-Protein",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1685,10 +1887,16 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Cut potatoes into wedges, toss with oil and salt, and bake at 425\u00b0F for 25 minutes.",
+      "Cut potatoes into wedges, toss with oil and salt, and bake at 425°F for 25 minutes.",
       "Bake chicken strips on a separate tray per package directions.",
       "Steam green beans and serve hot."
-    ]
+    ],
+    "macros": {
+      "calories": 500,
+      "protein": 40,
+      "carbs": 46,
+      "fat": 18
+    }
   },
   {
     "id": "d06",
@@ -1701,7 +1909,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Slow Cooker"
+      "Slow Cooker",
+      "High-Protein"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1736,9 +1945,15 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Place pork roast in slow cooker and coat with half the BBQ sauce.",
-      "Cook on LOW for 6\u20138 hours until shreddable.",
+      "Cook on LOW for 6–8 hours until shreddable.",
       "Shred with forks, stir in remaining BBQ sauce, and pile onto buns."
-    ]
+    ],
+    "macros": {
+      "calories": 500,
+      "protein": 40,
+      "carbs": 36,
+      "fat": 18
+    }
   },
   {
     "id": "d07",
@@ -1751,7 +1966,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Pasta"
+      "Pasta",
+      "High-Protein"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1795,9 +2011,15 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Cook fettuccine until al dente; add broccoli during the last 3 minutes.",
-      "Saut\u00e9 diced chicken in a skillet until golden and cooked through.",
+      "Sauté diced chicken in a skillet until golden and cooked through.",
       "Toss drained pasta, broccoli, chicken, and warmed Alfredo sauce together."
-    ]
+    ],
+    "macros": {
+      "calories": 535,
+      "protein": 40,
+      "carbs": 46,
+      "fat": 24
+    }
   },
   {
     "id": "d08",
@@ -1854,9 +2076,15 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Cook rice per package instructions.",
-      "Brown ground beef in a skillet, add broccoli and soy sauce, and cook 5\u20136 minutes.",
+      "Brown ground beef in a skillet, add broccoli and soy sauce, and cook 5–6 minutes.",
       "Serve hot over bowls of steamed jasmine rice."
-    ]
+    ],
+    "macros": {
+      "calories": 500,
+      "protein": 40,
+      "carbs": 46,
+      "fat": 18
+    }
   },
   {
     "id": "d09",
@@ -1869,7 +2097,9 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "High-Protein",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1912,10 +2142,16 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Bake tater tots at 425\u00b0F until crispy.",
+      "Bake tater tots at 425°F until crispy.",
       "Cook ground beef, drain, and layer over bottom slider buns with cheese.",
       "Top with bun lids and warm in oven 5 minutes to melt."
-    ]
+    ],
+    "macros": {
+      "calories": 535,
+      "protein": 40,
+      "carbs": 36,
+      "fat": 24
+    }
   },
   {
     "id": "d10",
@@ -1928,7 +2164,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Sheet-Pan Meals"
+      "Sheet-Pan Meals",
+      "High-Protein"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -1963,9 +2200,15 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Place chicken thighs in a baking dish and coat generously with honey mustard.",
-      "Bake at 400\u00b0F for 28\u201330 minutes until internal temp reaches 165\u00b0F.",
+      "Bake at 400°F for 28–30 minutes until internal temp reaches 165°F.",
       "Serve over cooked white rice."
-    ]
+    ],
+    "macros": {
+      "calories": 500,
+      "protein": 40,
+      "carbs": 46,
+      "fat": 18
+    }
   },
   {
     "id": "d11",
@@ -1978,7 +2221,9 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "High-Protein",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -2021,10 +2266,16 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Preheat oven to 400\u00b0F.",
+      "Preheat oven to 400°F.",
       "Spread sauce on flatbreads, top with mozzarella and pepperoni.",
-      "Bake 12\u201315 minutes until edges are crisp and cheese bubbles."
-    ]
+      "Bake 12–15 minutes until edges are crisp and cheese bubbles."
+    ],
+    "macros": {
+      "calories": 495,
+      "protein": 30,
+      "carbs": 46,
+      "fat": 24
+    }
   },
   {
     "id": "d12",
@@ -2038,7 +2289,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Tacos",
-      "Mac & Cheese"
+      "Mac & Cheese",
+      "High-Protein"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -2074,7 +2326,13 @@ export const RECIPE_POOL = [
     "instructions": [
       "Brown ground beef and stir in taco seasoning with a splash of water.",
       "Prepare mac & cheese per box instructions, then fold in seasoned beef."
-    ]
+    ],
+    "macros": {
+      "calories": 535,
+      "protein": 40,
+      "carbs": 36,
+      "fat": 24
+    }
   },
   {
     "id": "d13",
@@ -2087,7 +2345,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Grilled Chicken"
+      "Grilled Chicken",
+      "High-Protein"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -2121,9 +2380,15 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Dice chicken and saut\u00e9 in a large skillet until cooked through.",
-      "Add frozen veggies and teriyaki sauce; simmer 5\u20136 minutes until glossy."
-    ]
+      "Dice chicken and sauté in a large skillet until cooked through.",
+      "Add frozen veggies and teriyaki sauce; simmer 5–6 minutes until glossy."
+    ],
+    "macros": {
+      "calories": 500,
+      "protein": 40,
+      "carbs": 36,
+      "fat": 18
+    }
   },
   {
     "id": "d14",
@@ -2137,7 +2402,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Budget",
-      "Warm"
+      "Warm",
+      "High-Protein"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -2181,8 +2447,14 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Brown ground beef, then add beans, diced tomatoes, and chili powder.",
-      "Simmer 20\u201325 minutes while baking cornbread mix per box directions."
-    ]
+      "Simmer 20–25 minutes while baking cornbread mix per box directions."
+    ],
+    "macros": {
+      "calories": 500,
+      "protein": 40,
+      "carbs": 46,
+      "fat": 18
+    }
   },
   {
     "id": "d15",
@@ -2229,9 +2501,15 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Season tilapia with butter, garlic, and salt; bake at 400\u00b0F for 15 minutes.",
+      "Season tilapia with butter, garlic, and salt; bake at 400°F for 15 minutes.",
       "Serve with steamed rice and buttered sweet peas."
-    ]
+    ],
+    "macros": {
+      "calories": 500,
+      "protein": 40,
+      "carbs": 46,
+      "fat": 18
+    }
   },
   {
     "id": "s01",
@@ -2245,7 +2523,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Apple Slices",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -2280,7 +2559,13 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Slice apples and serve alongside string cheese and pretzels."
-    ]
+    ],
+    "macros": {
+      "calories": 215,
+      "protein": 7,
+      "carbs": 20,
+      "fat": 14
+    }
   },
   {
     "id": "s02",
@@ -2320,7 +2605,13 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Pop kernels in a covered pot or air popper; drizzle with melted butter and salt."
-    ]
+    ],
+    "macros": {
+      "calories": 215,
+      "protein": 7,
+      "carbs": 20,
+      "fat": 14
+    }
   },
   {
     "id": "s03",
@@ -2333,7 +2624,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "No-Cook"
+      "No-Cook",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -2368,7 +2660,13 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Slice cucumbers and serve chilled with baby carrots and ranch."
-    ]
+    ],
+    "macros": {
+      "calories": 180,
+      "protein": 7,
+      "carbs": 20,
+      "fat": 8
+    }
   },
   {
     "id": "s04",
@@ -2381,7 +2679,8 @@ export const RECIPE_POOL = [
     "budgetFriendly": true,
     "allergens": [],
     "tags": [
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -2416,7 +2715,13 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Blend strawberries, bananas, yogurt, and a splash of milk until smooth."
-    ]
+    ],
+    "macros": {
+      "calories": 180,
+      "protein": 7,
+      "carbs": 20,
+      "fat": 8
+    }
   },
   {
     "id": "s05",
@@ -2430,7 +2735,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "No-Cook",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -2456,7 +2762,13 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Rinse grapes and portion into cups with cheddar crackers."
-    ]
+    ],
+    "macros": {
+      "calories": 180,
+      "protein": 7,
+      "carbs": 20,
+      "fat": 8
+    }
   },
   {
     "id": "s06",
@@ -2495,7 +2807,13 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Pour salsa into a bowl and serve with tortilla chips."
-    ]
+    ],
+    "macros": {
+      "calories": 180,
+      "protein": 7,
+      "carbs": 30,
+      "fat": 8
+    }
   },
   {
     "id": "s07",
@@ -2510,7 +2828,8 @@ export const RECIPE_POOL = [
       "Peanuts"
     ],
     "tags": [
-      "No-Cook"
+      "No-Cook",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -2545,7 +2864,13 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Fill washed celery sticks with peanut butter and dot with raisins."
-    ]
+    ],
+    "macros": {
+      "calories": 215,
+      "protein": 7,
+      "carbs": 20,
+      "fat": 14
+    }
   },
   {
     "id": "s08",
@@ -2584,7 +2909,13 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Cube cheddar cheese and serve with crisp club crackers."
-    ]
+    ],
+    "macros": {
+      "calories": 215,
+      "protein": 7,
+      "carbs": 20,
+      "fat": 14
+    }
   },
   {
     "id": "s09",
@@ -2598,7 +2929,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "No-Cook",
-      "Kid-Friendly"
+      "Kid-Friendly",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -2624,7 +2956,13 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Top chilled applesauce cups with fresh blueberries."
-    ]
+    ],
+    "macros": {
+      "calories": 180,
+      "protein": 7,
+      "carbs": 20,
+      "fat": 8
+    }
   },
   {
     "id": "s10",
@@ -2638,7 +2976,8 @@ export const RECIPE_POOL = [
     "allergens": [],
     "tags": [
       "Kid-Friendly",
-      "Budget"
+      "Budget",
+      "Toddler-Friendly"
     ],
     "sourceUrl": "",
     "folder": "All Recipes",
@@ -2663,7 +3002,598 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Cut tortillas into wedges, mist with oil, dust with cinnamon sugar, and bake 8\u201310 minutes at 375\u00b0F."
+      "Cut tortillas into wedges, mist with oil, dust with cinnamon sugar, and bake 8–10 minutes at 375°F."
+    ],
+    "macros": {
+      "calories": 180,
+      "protein": 7,
+      "carbs": 30,
+      "fat": 8
+    }
+  },
+  {
+    "id": "hplc-1",
+    "title": "Grilled Chicken & Avocado Lettuce Wraps",
+    "mealType": "Lunch",
+    "prepMinutes": 10,
+    "cookMinutes": 12,
+    "servings": 4,
+    "estimatedCost": 14.96,
+    "budgetFriendly": true,
+    "allergens": [],
+    "tags": [
+      "High-Protein",
+      "Low-Carb",
+      "High-Protein / Low-Carb"
+    ],
+    "sourceUrl": "",
+    "folder": "High-Protein / Low-Carb",
+    "macros": {
+      "calories": 340,
+      "protein": 38,
+      "carbs": 7,
+      "fat": 18
+    },
+    "ingredients": [
+      {
+        "name": "Boneless Chicken Breast",
+        "qty": 1.5,
+        "unit": "lb",
+        "aisle": "Meat",
+        "price": 5.99,
+        "storeBrandPrice": 4.99,
+        "snapEligible": true
+      },
+      {
+        "name": "Butter Lettuce Heads",
+        "qty": 2,
+        "unit": "head",
+        "aisle": "Produce",
+        "price": 3.98,
+        "storeBrandPrice": 3.29,
+        "snapEligible": true
+      },
+      {
+        "name": "Ripe Avocados",
+        "qty": 2,
+        "unit": "ct",
+        "aisle": "Produce",
+        "price": 2.99,
+        "storeBrandPrice": 2.49,
+        "snapEligible": true
+      },
+      {
+        "name": "Plain Greek Yogurt",
+        "qty": 8,
+        "unit": "oz",
+        "aisle": "Dairy",
+        "price": 2.0,
+        "storeBrandPrice": 1.59,
+        "snapEligible": true
+      }
+    ],
+    "instructions": [
+      "Season chicken breasts with garlic powder, paprika, salt, and pepper.",
+      "Grill or pan-sear chicken 5–6 minutes per side until internal temp reaches 165°F; rest and dice.",
+      "Wash and separate butter lettuce leaves into cups.",
+      "Fill cups with diced chicken, sliced avocado, and a dollop of seasoned Greek yogurt."
+    ]
+  },
+  {
+    "id": "hplc-2",
+    "title": "Bunless Turkey Burger Bowls",
+    "mealType": "Dinner",
+    "prepMinutes": 10,
+    "cookMinutes": 15,
+    "servings": 4,
+    "estimatedCost": 16.25,
+    "budgetFriendly": true,
+    "allergens": [],
+    "tags": [
+      "High-Protein",
+      "Low-Carb",
+      "High-Protein / Low-Carb"
+    ],
+    "sourceUrl": "",
+    "folder": "High-Protein / Low-Carb",
+    "macros": {
+      "calories": 390,
+      "protein": 36,
+      "carbs": 8,
+      "fat": 22
+    },
+    "ingredients": [
+      {
+        "name": "Ground Turkey (93% Lean)",
+        "qty": 1.5,
+        "unit": "lb",
+        "aisle": "Meat",
+        "price": 6.99,
+        "storeBrandPrice": 5.79,
+        "snapEligible": true
+      },
+      {
+        "name": "Romaine Lettuce Hearts",
+        "qty": 1,
+        "unit": "bag",
+        "aisle": "Produce",
+        "price": 3.49,
+        "storeBrandPrice": 2.79,
+        "snapEligible": true
+      },
+      {
+        "name": "Shredded Cheddar Cheese",
+        "qty": 8,
+        "unit": "oz",
+        "aisle": "Dairy",
+        "price": 2.49,
+        "storeBrandPrice": 1.99,
+        "snapEligible": true
+      },
+      {
+        "name": "Dill Pickle Chips",
+        "qty": 1,
+        "unit": "jar",
+        "aisle": "Pantry",
+        "price": 2.29,
+        "storeBrandPrice": 1.69,
+        "snapEligible": true
+      },
+      {
+        "name": "Cherry Tomatoes",
+        "qty": 1,
+        "unit": "pint",
+        "aisle": "Produce",
+        "price": 2.99,
+        "storeBrandPrice": 2.29,
+        "snapEligible": true
+      }
+    ],
+    "instructions": [
+      "Brown ground turkey in a skillet with salt, pepper, and onion powder.",
+      "Assemble bowls with chopped romaine, warm turkey, cheddar, pickles, and halved cherry tomatoes.",
+      "Drizzle with sugar-free burger sauce or mustard."
+    ]
+  },
+  {
+    "id": "hplc-3",
+    "title": "Egg White & Turkey Sausage Scramble",
+    "mealType": "Breakfast",
+    "prepMinutes": 5,
+    "cookMinutes": 10,
+    "servings": 4,
+    "estimatedCost": 12.18,
+    "budgetFriendly": true,
+    "allergens": [],
+    "tags": [
+      "High-Protein",
+      "Low-Carb",
+      "High-Protein / Low-Carb",
+      "Quick"
+    ],
+    "sourceUrl": "",
+    "folder": "High-Protein / Low-Carb",
+    "macros": {
+      "calories": 260,
+      "protein": 31,
+      "carbs": 4,
+      "fat": 12
+    },
+    "ingredients": [
+      {
+        "name": "Liquid Egg Whites",
+        "qty": 32,
+        "unit": "oz",
+        "aisle": "Dairy",
+        "price": 4.99,
+        "storeBrandPrice": 3.99,
+        "snapEligible": true
+      },
+      {
+        "name": "Turkey Breakfast Sausage",
+        "qty": 12,
+        "unit": "oz",
+        "aisle": "Meat",
+        "price": 4.49,
+        "storeBrandPrice": 3.49,
+        "snapEligible": true
+      },
+      {
+        "name": "Baby Spinach",
+        "qty": 6,
+        "unit": "oz",
+        "aisle": "Produce",
+        "price": 2.7,
+        "storeBrandPrice": 2.1,
+        "snapEligible": true
+      }
+    ],
+    "instructions": [
+      "Cook turkey sausage links or crumbles in a nonstick skillet until browned.",
+      "Add baby spinach and wilt for 1 minute.",
+      "Pour in egg whites and scramble gently until fluffy and set."
+    ]
+  },
+  {
+    "id": "hplc-4",
+    "title": "Garlic Butter Salmon & Roasted Broccoli",
+    "mealType": "Dinner",
+    "prepMinutes": 10,
+    "cookMinutes": 18,
+    "servings": 4,
+    "estimatedCost": 19.77,
+    "budgetFriendly": false,
+    "allergens": [],
+    "tags": [
+      "High-Protein",
+      "Low-Carb",
+      "High-Protein / Low-Carb"
+    ],
+    "sourceUrl": "",
+    "folder": "High-Protein / Low-Carb",
+    "macros": {
+      "calories": 410,
+      "protein": 35,
+      "carbs": 9,
+      "fat": 26
+    },
+    "ingredients": [
+      {
+        "name": "Salmon Fillets",
+        "qty": 1.5,
+        "unit": "lb",
+        "aisle": "Meat",
+        "price": 12.99,
+        "storeBrandPrice": 10.99,
+        "snapEligible": true
+      },
+      {
+        "name": "Fresh Broccoli Crowns",
+        "qty": 1.5,
+        "unit": "lb",
+        "aisle": "Produce",
+        "price": 3.49,
+        "storeBrandPrice": 2.79,
+        "snapEligible": true
+      },
+      {
+        "name": "Salted Butter",
+        "qty": 3,
+        "unit": "tbsp",
+        "aisle": "Dairy",
+        "price": 1.29,
+        "storeBrandPrice": 0.99,
+        "snapEligible": true
+      },
+      {
+        "name": "Lemon",
+        "qty": 1,
+        "unit": "ct",
+        "aisle": "Produce",
+        "price": 0.79,
+        "storeBrandPrice": 0.69,
+        "snapEligible": true
+      }
+    ],
+    "instructions": [
+      "Preheat oven to 400°F. Toss broccoli florets with olive oil, salt, and pepper on a sheet pan.",
+      "Place salmon fillets on the same pan; top with melted butter, garlic, and lemon slices.",
+      "Bake 15–18 minutes until salmon flakes easily with a fork."
+    ]
+  },
+  {
+    "id": "hplc-5",
+    "title": "Cottage Cheese & Turkey Roll-Ups",
+    "mealType": "Snack",
+    "prepMinutes": 5,
+    "cookMinutes": 0,
+    "servings": 4,
+    "estimatedCost": 10.48,
+    "budgetFriendly": true,
+    "allergens": [],
+    "tags": [
+      "High-Protein",
+      "Low-Carb",
+      "High-Protein / Low-Carb",
+      "No-Cook"
+    ],
+    "sourceUrl": "",
+    "folder": "High-Protein / Low-Carb",
+    "macros": {
+      "calories": 190,
+      "protein": 24,
+      "carbs": 4,
+      "fat": 8
+    },
+    "ingredients": [
+      {
+        "name": "Deli Turkey Breast",
+        "qty": 12,
+        "unit": "oz",
+        "aisle": "Meat",
+        "price": 4.99,
+        "storeBrandPrice": 3.99,
+        "snapEligible": true
+      },
+      {
+        "name": "Low-Fat Cottage Cheese",
+        "qty": 16,
+        "unit": "oz",
+        "aisle": "Dairy",
+        "price": 2.99,
+        "storeBrandPrice": 2.29,
+        "snapEligible": true
+      },
+      {
+        "name": "Sliced Cucumbers",
+        "qty": 1,
+        "unit": "ct",
+        "aisle": "Produce",
+        "price": 0.99,
+        "storeBrandPrice": 0.79,
+        "snapEligible": true
+      }
+    ],
+    "instructions": [
+      "Lay deli turkey slices flat and spread a spoonful of cottage cheese onto each slice.",
+      "Place a thin cucumber stick inside and roll tightly to serve."
+    ]
+  },
+  {
+    "id": "tod-1",
+    "title": "Soft Banana Oat Mini Pancakes",
+    "mealType": "Breakfast",
+    "prepMinutes": 5,
+    "cookMinutes": 10,
+    "servings": 4,
+    "estimatedCost": 6.49,
+    "budgetFriendly": true,
+    "allergens": [],
+    "tags": [
+      "Toddler-Friendly",
+      "Kid-Friendly",
+      "Soft Food"
+    ],
+    "sourceUrl": "",
+    "folder": "Toddler-Friendly",
+    "macros": {
+      "calories": 210,
+      "protein": 8,
+      "carbs": 30,
+      "fat": 6
+    },
+    "ingredients": [
+      {
+        "name": "Ripe Bananas",
+        "qty": 3,
+        "unit": "ct",
+        "aisle": "Produce",
+        "price": 1.29,
+        "storeBrandPrice": 1.09,
+        "snapEligible": true
+      },
+      {
+        "name": "Large Eggs",
+        "qty": 3,
+        "unit": "ct",
+        "aisle": "Dairy",
+        "price": 1.2,
+        "storeBrandPrice": 0.99,
+        "snapEligible": true
+      },
+      {
+        "name": "Old-Fashioned Oats",
+        "qty": 1,
+        "unit": "cup",
+        "aisle": "Pantry",
+        "price": 1.0,
+        "storeBrandPrice": 0.75,
+        "snapEligible": true
+      },
+      {
+        "name": "Blueberries",
+        "qty": 1,
+        "unit": "pint",
+        "aisle": "Produce",
+        "price": 3.0,
+        "storeBrandPrice": 2.49,
+        "snapEligible": true
+      }
+    ],
+    "instructions": [
+      "Blend bananas, eggs, and oats until smooth (or mash well by hand).",
+      "Cook small silver-dollar pancakes on a lightly buttered skillet over low-medium heat, 2 minutes per side.",
+      "Serve warm with smashed or halved blueberries for easy toddler gripping."
+    ]
+  },
+  {
+    "id": "tod-2",
+    "title": "Cheesy Hidden-Veggie Pasta Stars",
+    "mealType": "Lunch",
+    "prepMinutes": 8,
+    "cookMinutes": 12,
+    "servings": 4,
+    "estimatedCost": 9.47,
+    "budgetFriendly": true,
+    "allergens": [],
+    "tags": [
+      "Toddler-Friendly",
+      "Kid-Friendly",
+      "Budget"
+    ],
+    "sourceUrl": "",
+    "folder": "Toddler-Friendly",
+    "macros": {
+      "calories": 290,
+      "protein": 13,
+      "carbs": 36,
+      "fat": 10
+    },
+    "ingredients": [
+      {
+        "name": "Small Pasta Shapes (Stars/Shells)",
+        "qty": 16,
+        "unit": "oz",
+        "aisle": "Pantry",
+        "price": 1.79,
+        "storeBrandPrice": 1.29,
+        "snapEligible": true
+      },
+      {
+        "name": "Sweet Peas (Frozen)",
+        "qty": 8,
+        "unit": "oz",
+        "aisle": "Frozen",
+        "price": 1.29,
+        "storeBrandPrice": 0.99,
+        "snapEligible": true
+      },
+      {
+        "name": "Butternut Squash Puree",
+        "qty": 1,
+        "unit": "can",
+        "aisle": "Pantry",
+        "price": 2.49,
+        "storeBrandPrice": 1.99,
+        "snapEligible": true
+      },
+      {
+        "name": "Shredded Mild Cheddar",
+        "qty": 8,
+        "unit": "oz",
+        "aisle": "Dairy",
+        "price": 2.99,
+        "storeBrandPrice": 2.29,
+        "snapEligible": true
+      }
+    ],
+    "instructions": [
+      "Boil pasta until very tender for toddlers; toss in peas for the last 2 minutes.",
+      "Drain and stir in warmed butternut squash puree and mild cheddar until creamy."
+    ]
+  },
+  {
+    "id": "tod-3",
+    "title": "Baked Chicken & Sweet Potato Bites",
+    "mealType": "Dinner",
+    "prepMinutes": 10,
+    "cookMinutes": 20,
+    "servings": 4,
+    "estimatedCost": 10.97,
+    "budgetFriendly": true,
+    "allergens": [],
+    "tags": [
+      "Toddler-Friendly",
+      "Kid-Friendly",
+      "Finger Food"
+    ],
+    "sourceUrl": "",
+    "folder": "Toddler-Friendly",
+    "macros": {
+      "calories": 280,
+      "protein": 24,
+      "carbs": 22,
+      "fat": 10
+    },
+    "ingredients": [
+      {
+        "name": "Ground Chicken",
+        "qty": 1,
+        "unit": "lb",
+        "aisle": "Meat",
+        "price": 4.99,
+        "storeBrandPrice": 4.19,
+        "snapEligible": true
+      },
+      {
+        "name": "Sweet Potato",
+        "qty": 1,
+        "unit": "lb",
+        "aisle": "Produce",
+        "price": 1.99,
+        "storeBrandPrice": 1.49,
+        "snapEligible": true
+      },
+      {
+        "name": "Whole Wheat Breadcrumbs",
+        "qty": 0.5,
+        "unit": "cup",
+        "aisle": "Pantry",
+        "price": 1.49,
+        "storeBrandPrice": 0.99,
+        "snapEligible": true
+      },
+      {
+        "name": "Large Egg",
+        "qty": 1,
+        "unit": "ct",
+        "aisle": "Dairy",
+        "price": 0.5,
+        "storeBrandPrice": 0.4,
+        "snapEligible": true
+      }
+    ],
+    "instructions": [
+      "Peel, microwave or steam sweet potato until soft, then mash.",
+      "Mix mashed sweet potato, ground chicken, egg, and breadcrumbs; roll into soft bite-sized tots.",
+      "Bake on a greased sheet pan at 375°F for 18–20 minutes until cooked through and soft."
+    ]
+  },
+  {
+    "id": "tod-4",
+    "title": "Yogurt, Soft Pear & Cheerios Plate",
+    "mealType": "Snack",
+    "prepMinutes": 3,
+    "cookMinutes": 0,
+    "servings": 4,
+    "estimatedCost": 8.47,
+    "budgetFriendly": true,
+    "allergens": [],
+    "tags": [
+      "Toddler-Friendly",
+      "No-Cook",
+      "Quick"
+    ],
+    "sourceUrl": "",
+    "folder": "Toddler-Friendly",
+    "macros": {
+      "calories": 150,
+      "protein": 6,
+      "carbs": 22,
+      "fat": 4
+    },
+    "ingredients": [
+      {
+        "name": "Whole Milk Plain Yogurt",
+        "qty": 16,
+        "unit": "oz",
+        "aisle": "Dairy",
+        "price": 2.99,
+        "storeBrandPrice": 2.29,
+        "snapEligible": true
+      },
+      {
+        "name": "Soft Ripe Pears",
+        "qty": 3,
+        "unit": "ct",
+        "aisle": "Produce",
+        "price": 2.99,
+        "storeBrandPrice": 2.49,
+        "snapEligible": true
+      },
+      {
+        "name": "Whole Grain O's Cereal",
+        "qty": 1,
+        "unit": "box",
+        "aisle": "Pantry",
+        "price": 2.49,
+        "storeBrandPrice": 1.79,
+        "snapEligible": true
+      }
+    ],
+    "instructions": [
+      "Dice ripe pears into small soft toddler-safe bites.",
+      "Serve alongside a scoop of whole-milk yogurt and a handful of whole grain O's."
     ]
   }
 ];
