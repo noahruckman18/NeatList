@@ -1,61 +1,115 @@
+import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
 function cleanSearchTerm(raw: string): string {
   return (raw || '')
     .toLowerCase()
-    .replace(/\([^)]*\)/g, ' ') // remove "(for the dry mix)", "(100 g)", etc.
-    .replace(/[½¼¾⅓⅔⅛⅜⅝⅞]/g, ' ') // remove unicode fractions
-    .replace(/\b\d+(\.\d+)?(\/\d+)?\b/g, ' ') // remove numbers and 1/2 style fractions
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[½¼¾⅓⅔⅛⅜⅝⅞]/g, ' ')
+    .replace(/\b\d+(\.\d+)?(\/\d+)?\b/g, ' ')
     .replace(
       /\b(g|gram|grams|kg|oz|ounce|ounces|lb|lbs|pound|pounds|tsp|teaspoon|teaspoons|tbsp|tablespoon|tablespoons|cup|cups|ml|l|pinch|dash|bar|bars|can|cans|clove|cloves|slice|slices|package|pkg|box|bag|bunch|sprig|sprigs|for|the|to|of|and|with|on|top)\b/g,
       ' '
     )
-    .replace(/[^a-z\s]/g, ' ') // remove punctuation
+    .replace(/[^a-z\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-// Inside your loop:
-for (const item of items) {
-  const originalName = item.name || item.term || '';
+async function resolveUpc(
+  originalName: string,
+  storeId: string,
+  accessToken: string
+): Promise<{ upc?: string; originalName: string }> {
   const cleaned = cleanSearchTerm(originalName);
-  if (!cleaned) {
-    skipped.push(originalName);
-    continue;
-  }
+  if (!cleaned) return { originalName };
 
-  let upc: string | undefined;
-
-  // Try full cleaned term first (e.g., "pure vanilla extract")
   const words = cleaned.split(' ');
   const attempts = [cleaned];
-
-  // Fallback: try the last 2 words if the first search fails (e.g., "vanilla extract", "dark chocolate")
-  if (words.length > 2) {
-    attempts.push(words.slice(-2).join(' '));
-  }
-  // Final fallback: last 1 word if still no match (skip super generic words if needed)
-  if (words.length > 1) {
-    attempts.push(words[words.length - 1]);
-  }
+  if (words.length > 2) attempts.push(words.slice(-2).join(' '));
+  if (words.length > 1) attempts.push(words[words.length - 1]);
 
   for (const term of attempts) {
-    const prodRes = await fetch(
-      `https://api.kroger.com/v1/products?filter.term=${encodeURIComponent(term)}&filter.locationId=${storeId}&filter.limit=1`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
-    );
-    if (!prodRes.ok) continue;
-
-    const prodData = await prodRes.json();
-    upc = prodData?.data?.[0]?.upc;
-    if (upc) break;
+    try {
+      const prodRes = await fetch(
+        `https://api.kroger.com/v1/products?filter.term=${encodeURIComponent(term)}&filter.locationId=${storeId}&filter.limit=1`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (!prodRes.ok) continue;
+      const prodData = await prodRes.json();
+      const upc = prodData?.data?.[0]?.upc;
+      if (upc) return { upc, originalName };
+    } catch {
+      continue;
+    }
   }
-
-  if (upc) {
-    cartItems.push({
-      upc,
-      quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),
-      modality: 'PICKUP',
-    });
-  } else {
-    skipped.push(originalName);
-  }
+  return { originalName };
 }
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  try {
+    const { accessToken, storeId, items } = await req.json();
+    if (!accessToken || !storeId || !Array.isArray(items) || items.length === 0) {
+      return new Response(
+        JSON.stringify({ error: 'Missing accessToken, storeId, or items' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const results = await Promise.all(
+      items.map((item: { name?: string; term?: string; quantity?: number }) =>
+        resolveUpc(item.name || item.term || '', storeId, accessToken).then((res) => ({
+          ...res,
+          quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),
+        }))
+      )
+    );
+
+    const cartItems = results
+      .filter((r) => Boolean(r.upc))
+      .map((r) => ({ upc: r.upc!, quantity: r.quantity, modality: 'PICKUP' }));
+
+    const skipped = results.filter((r) => !r.upc).map((r) => r.originalName);
+
+    if (cartItems.length === 0) {
+      return new Response(
+        JSON.stringify({ error: 'No matching Kroger UPCs found.', skipped }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const cartRes = await fetch('https://api.kroger.com/v1/cart/add', {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ items: cartItems }),
+    });
+
+    if (!cartRes.ok) {
+      const errText = await cartRes.text();
+      return new Response(
+        JSON.stringify({ error: `Kroger cart API error (${cartRes.status})`, details: errText }),
+        { status: cartRes.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    return new Response(JSON.stringify({ added: cartItems.length, skipped }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  } catch (err) {
+    return new Response(JSON.stringify({ error: (err as Error).message }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+});
