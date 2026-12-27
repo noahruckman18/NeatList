@@ -56,3 +56,8 @@ create policy "Authenticated users can share recipes"
 drop policy if exists "Authors can delete their own shared recipes" on public.community_recipes;
 create policy "Authors can delete their own shared recipes"
   on public.community_recipes for delete using (auth.uid() = author_id);
+
+-- Explicit table grants required by Supabase PostgREST roles
+grant usage on schema public to anon, authenticated;
+grant select on public.community_recipes to anon, authenticated;
+grant insert, delete on public.community_recipes to authenticated;

@@ -195,6 +195,39 @@ export default function App() {
   const [bookView, setBookView] = useState('mine'); // 'mine' | 'community'
   const [storeResults, setStoreResults] = useState([]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    if (code) {
+      fetch('https://qsudzimahgzeamahewkw.supabase.co/functions/v1/kroger-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'exchange',
+          code,
+          redirect_uri: 'https://noahruckman18.github.io/NeatList/',
+        }),
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.access_token) {
+            setState((p) => ({
+              ...p,
+              krogerConnected: true,
+              krogerAccessToken: data.access_token,
+            }));
+            showToast('Pay Less / Kroger account linked!');
+          } else {
+            showToast(data.error || 'Could not finish Kroger sign-in.');
+          }
+        })
+        .catch(() => showToast('Could not reach kroger-auth Edge Function.'))
+        .finally(() => {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        });
+    }
+  }, []);
+
   const handleFindKrogerStores = async (zip) => {
     const cleanZip = (zip || '').trim();
     if (cleanZip.length !== 5) {
@@ -599,6 +632,7 @@ export default function App() {
       setPinForm((p) => ({
         ...p,
         title: (data.title || p.title || '').split('|')[0].trim(),
+        mealType: /cookie|cake|brownie|pie|dessert|muffin|cupcake|fudge|pudding/i.test(data.title || p.title || '') ? 'Dessert' : p.mealType,
         description: data.description || p.description,
         rawIngredients: fetchedIngs.join('\n'),
         instructionsText: fetchedSteps.join('\n'),
@@ -2069,8 +2103,11 @@ export default function App() {
                     type="button"
                     disabled={!state.krogerStoreId}
                     onClick={() => {
-                      setState((p) => ({ ...p, krogerConnected: true }));
-                      showToast('Pay Less / Kroger connected! Push button enabled in Cart.');
+                      const redirectUri = 'https://noahruckman18.github.io/NeatList/';
+                      const authUrl = `https://qsudzimahgzeamahewkw.supabase.co/functions/v1/kroger-auth?action=login&redirect_uri=${encodeURIComponent(
+                        redirectUri
+                      )}`;
+                      window.location.href = authUrl;
                     }}
                     className="px-4 py-1.5 rounded-xl text-xs font-extrabold disabled:opacity-40"
                     style={{ backgroundColor: theme.accent, color: theme.accentText }}
