@@ -5,6 +5,11 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+const GENERIC_FALLBACK_BLOCKLIST = new Set([
+  'powder', 'mix', 'extract', 'sauce', 'paste', 'oil', 'salt', 'sugar',
+  'seasoning', 'spice', 'syrup', 'broth', 'stock', 'cream', 'milk',
+]);
+
 function cleanSearchTerm(raw: string): string {
   return (raw || '')
     .toLowerCase()
@@ -30,8 +35,16 @@ async function resolveUpc(
 
   const words = cleaned.split(' ');
   const attempts = [cleaned];
-  if (words.length > 2) attempts.push(words.slice(-2).join(' '));
-  if (words.length > 1) attempts.push(words[words.length - 1]);
+  if (words.length > 2) {
+    attempts.push(words.slice(0, 2).join(' ')); // e.g. "instant coffee" instead of "mix powder"
+    attempts.push(words.slice(-2).join(' '));
+  }
+  if (words.length > 1) {
+    const lastWord = words[words.length - 1];
+    if (!GENERIC_FALLBACK_BLOCKLIST.has(lastWord)) {
+      attempts.push(lastWord);
+    }
+  }
 
   let foundAnyProduct = false;
 
@@ -41,7 +54,6 @@ async function resolveUpc(
         `https://api.kroger.com/v1/products?filter.term=${encodeURIComponent(term)}&filter.locationId=${storeId}&filter.limit=5`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
-
       if (prodRes.status === 401) {
         return { originalName, reason: 'unauthorized', status: 401 };
       }
@@ -53,7 +65,6 @@ async function resolveUpc(
 
       foundAnyProduct = true;
 
-      // Prefer the first product available for curbside pickup and not out of stock
       const available = products.find((p: any) => {
         const item = p?.items?.[0];
         const curbsideOk = item?.fulfillment?.curbside !== false;
@@ -105,9 +116,18 @@ serve(async (req) => {
       );
     }
 
-    const cartItems = results
-      .filter((r) => Boolean(r.upc))
-      .map((r) => ({ upc: r.upc!, quantity: r.quantity, modality: 'PICKUP' }));
+    // Deduplicate UPCs before sending to Kroger's Cart API
+    const merged = new Map<string, { upc: string; quantity: number; modality: string }>();
+    for (const r of results) {
+      if (!r.upc) continue;
+      const existing = merged.get(r.upc);
+      if (existing) {
+        existing.quantity += r.quantity;
+      } else {
+        merged.set(r.upc, { upc: r.upc, quantity: r.quantity, modality: 'PICKUP' });
+      }
+    }
+    const cartItems = Array.from(merged.values());
 
     const skipped = results
       .filter((r) => !r.upc)
