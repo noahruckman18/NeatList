@@ -255,6 +255,7 @@ export default function App() {
   const [pinForm, setPinForm] = useState({
     title: '',
     pinUrl: '',
+    description: '',
     targetDayIdx: 0,
     mealType: 'Dinner',
     prepMinutes: 15,
@@ -587,17 +588,22 @@ export default function App() {
       );
       if (!res.ok) throw new Error(`Import failed (${res.status})`);
       const data = await res.json();
+      const fetchedIngs =
+        Array.isArray(data.ingredients) && data.ingredients.length > 0
+          ? data.ingredients
+          : ['View link for recipe'];
+      const fetchedSteps =
+        Array.isArray(data.instructions) && data.instructions.length > 0
+          ? data.instructions
+          : ['View link for recipe'];
       setPinForm((p) => ({
         ...p,
-        title: data.title || p.title,
-        rawIngredients: Array.isArray(data.ingredients)
-          ? data.ingredients.join('\n')
-          : p.rawIngredients,
-        instructionsText: Array.isArray(data.instructions)
-          ? data.instructions.join('\n')
-          : p.instructionsText,
+        title: (data.title || p.title || '').split('|')[0].trim(),
+        description: data.description || p.description,
+        rawIngredients: fetchedIngs.join('\n'),
+        instructionsText: fetchedSteps.join('\n'),
       }));
-      showToast('Pulled recipe title, ingredients & instructions!');
+      showToast('Pulled recipe details & link from Pinterest!');
     } catch (err) {
       console.warn('Pinterest fetch failed:', err);
       showToast('Could not auto-fetch that link. Deploy pinterest-import or paste details below.');
@@ -903,7 +909,11 @@ export default function App() {
   const handleImportPinterest = (e) => {
     e.preventDefault();
     if (!pinForm.rawIngredients.trim()) return;
-    const newRecipe = parsePinterestRecipe(pinForm);
+    const newRecipe = {
+      ...parsePinterestRecipe(pinForm),
+      description: (pinForm.description || '').trim(),
+      sourceUrl: (pinForm.pinUrl || '').trim(),
+    };
     setState((prev) => ({ ...prev, recipes: [newRecipe, ...prev.recipes] }));
     if (sharePinToCommunity) {
       publishRecipeToCommunity(newRecipe).then((cid) => {
@@ -922,6 +932,7 @@ export default function App() {
     setPinForm({
       title: '',
       pinUrl: '',
+      description: '',
       targetDayIdx: 0,
       mealType: 'Dinner',
       prepMinutes: 15,
@@ -2289,6 +2300,23 @@ export default function App() {
                     {recipe.mealType} • Prep {recipe.prepMinutes}m • Cook {recipe.cookMinutes || 0}m
                   </p>
                   <h2 className="font-extrabold text-base">{recipe.title}</h2>
+                  {recipe.description && (
+                    <p className={`text-xs mt-1 leading-relaxed ${mutedText}`}>
+                      {recipe.description}
+                    </p>
+                  )}
+                  {recipe.sourceUrl && (
+                    <a
+                      href={recipe.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-bold underline"
+                      style={{ color: theme.accent }}
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>View Original Recipe Link</span>
+                    </a>
+                  )}
                 </div>
                 <button onClick={() => setViewingRecipe(null)} className="p-1">
                   <X className="w-4 h-4" />
@@ -2630,6 +2658,13 @@ export default function App() {
               placeholder="Recipe Title"
               value={pinForm.title}
               onChange={(e) => setPinForm((p) => ({ ...p, title: e.target.value }))}
+              className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+            />
+            <textarea
+              rows={2}
+              placeholder="Description (auto-filled from URL or type your own)..."
+              value={pinForm.description}
+              onChange={(e) => setPinForm((p) => ({ ...p, description: e.target.value }))}
               className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
             />
             <div className="flex gap-2">

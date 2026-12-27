@@ -1,5 +1,5 @@
 // Supabase Edge Function: /functions/v1/pinterest-import?url=https://...
-// Deploy with: npx supabase functions deploy pinterest-import
+// Deploy with: npx supabase functions deploy pinterest-import --no-verify-jwt
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 
@@ -32,6 +32,17 @@ function findRecipeJsonLd(html: string) {
   return null;
 }
 
+function cleanTitle(raw: string) {
+  if (!raw) return '';
+  return raw.split('|')[0].trim();
+}
+
+function getMeta(html: string, key: string) {
+  const re1 = new RegExp(`(?:property|name)=["']${key}["'][^>]*content=["']([^"']+)["']`, 'i');
+  const re2 = new RegExp(`content=["']([^"']+)["'][^>]*(?:property|name)=["']${key}["']`, 'i');
+  return (html.match(re1)?.[1] || html.match(re2)?.[1] || '').trim();
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -57,9 +68,18 @@ serve(async (req) => {
     const html = await pageRes.text();
     const recipe = findRecipeJsonLd(html);
 
+    const ogTitle =
+      getMeta(html, 'og:title') ||
+      html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ||
+      '';
+    const ogDesc =
+      getMeta(html, 'og:description') ||
+      getMeta(html, 'description') ||
+      '';
+
     if (recipe) {
       const ingredients = Array.isArray(recipe.recipeIngredient)
-        ? recipe.recipeIngredient.map((s: string) => s.trim())
+        ? recipe.recipeIngredient.map((s: string) => s.trim()).filter(Boolean)
         : [];
       const instructions = Array.isArray(recipe.recipeInstructions)
         ? recipe.recipeInstructions
@@ -72,25 +92,23 @@ serve(async (req) => {
 
       return new Response(
         JSON.stringify({
-          title: recipe.name || '',
-          ingredients,
-          instructions,
+          title: cleanTitle(recipe.name || ogTitle),
+          description: (recipe.description || ogDesc || '').trim(),
+          sourceUrl: targetUrl,
+          ingredients: ingredients.length > 0 ? ingredients : ['View link for recipe'],
+          instructions: instructions.length > 0 ? instructions : ['View link for recipe'],
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // Fallback: grab <title> / og:title if no Recipe schema found on the Pin itself
-    const ogTitle =
-      html.match(/property=["']og:title["'][^>]*content=["']([^"']+)["']/i)?.[1] ||
-      html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ||
-      '';
-
     return new Response(
       JSON.stringify({
-        title: ogTitle.trim(),
-        ingredients: [],
-        instructions: [],
+        title: cleanTitle(ogTitle),
+        description: ogDesc,
+        sourceUrl: targetUrl,
+        ingredients: ['View link for recipe'],
+        instructions: ['View link for recipe'],
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
