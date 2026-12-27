@@ -1,5 +1,5 @@
 // Supabase Edge Function: /functions/v1/kroger-auth
-// Handles Kroger OAuth2 login redirect & authorization code exchange (keeps Client Secret hidden)
+// Handles Kroger OAuth2 login redirect, authorization code exchange, and silent token refresh.
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 
@@ -18,8 +18,11 @@ serve(async (req) => {
 
   try {
     const url = new URL(req.url);
+
+    // 1. Redirect user to Kroger OAuth2 sign-in page
     if (req.method === 'GET' && url.searchParams.get('action') === 'login') {
-      const redirectUri = url.searchParams.get('redirect_uri') || 'https://noahruckman18.github.io/NeatList/';
+      const redirectUri =
+        url.searchParams.get('redirect_uri') || 'https://noahruckman18.github.io/NeatList/';
       const authorizeUrl =
         `https://api.kroger.com/v1/connect/oauth2/authorize` +
         `?scope=cart.basic:write%20product.compact` +
@@ -31,8 +34,10 @@ serve(async (req) => {
 
     if (req.method === 'POST') {
       const body = await req.json();
+      const basicAuth = btoa(`${clientId}:${clientSecret}`);
+
+      // 2. Initial authorization code exchange -> returns access_token + refresh_token
       if (body.action === 'exchange' && body.code) {
-        const basicAuth = btoa(`${clientId}:${clientSecret}`);
         const tokenRes = await fetch('https://api.kroger.com/v1/connect/oauth2/token', {
           method: 'POST',
           headers: {
@@ -47,6 +52,27 @@ serve(async (req) => {
         });
         const tokenData = await tokenRes.json();
         return new Response(JSON.stringify(tokenData), {
+          status: tokenRes.ok ? 200 : tokenRes.status,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      // 3. Silent token refresh -> keeps user signed in without re-prompting
+      if (body.action === 'refresh' && body.refresh_token) {
+        const tokenRes = await fetch('https://api.kroger.com/v1/connect/oauth2/token', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Authorization: `Basic ${basicAuth}`,
+          },
+          body: new URLSearchParams({
+            grant_type: 'refresh_token',
+            refresh_token: body.refresh_token,
+          }).toString(),
+        });
+        const tokenData = await tokenRes.json();
+        return new Response(JSON.stringify(tokenData), {
+          status: tokenRes.ok ? 200 : tokenRes.status,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
@@ -57,7 +83,7 @@ serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
+    return new Response(JSON.stringify({ error: (err as Error).message }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

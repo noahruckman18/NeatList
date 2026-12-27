@@ -215,6 +215,8 @@ export default function App() {
               ...p,
               krogerConnected: true,
               krogerAccessToken: data.access_token,
+              krogerRefreshToken: data.refresh_token || p.krogerRefreshToken,
+              krogerTokenExpiresAt: Date.now() + (data.expires_in || 1800) * 1000,
             }));
             showToast('Pay Less / Kroger account linked!');
           } else {
@@ -227,6 +229,49 @@ export default function App() {
         });
     }
   }, []);
+
+  async function getValidKrogerToken() {
+    if (
+      state.krogerAccessToken &&
+      state.krogerTokenExpiresAt &&
+      Date.now() < state.krogerTokenExpiresAt - 60000
+    ) {
+      return state.krogerAccessToken;
+    }
+
+    if (state.krogerRefreshToken) {
+      try {
+        const res = await fetch(
+          'https://qsudzimahgzeamahewkw.supabase.co/functions/v1/kroger-auth',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'refresh',
+              refresh_token: state.krogerRefreshToken,
+            }),
+          }
+        );
+        const data = await res.json();
+        if (res.ok && data.access_token) {
+          setState((p) => ({
+            ...p,
+            krogerConnected: true,
+            krogerAccessToken: data.access_token,
+            krogerRefreshToken: data.refresh_token || p.krogerRefreshToken,
+            krogerTokenExpiresAt: Date.now() + (data.expires_in || 1800) * 1000,
+          }));
+          return data.access_token;
+        }
+      } catch (err) {
+        console.error('Kroger token refresh failed:', err);
+      }
+    }
+
+    setState((p) => ({ ...p, krogerConnected: false }));
+    return null;
+  }
+
 
   const handleFindKrogerStores = async (zip) => {
     const cleanZip = (zip || '').trim();
@@ -1767,8 +1812,9 @@ export default function App() {
               {state.krogerConnected ? (
                 <button
                   onClick={async () => {
-                    if (!state.krogerAccessToken) {
-                      showToast('Please reconnect Pay Less / Kroger in Settings.');
+                    const token = await getValidKrogerToken();
+                    if (!token) {
+                      showToast('Kroger connection needs refresh. Reconnect in Settings.');
                       return;
                     }
                     try {
@@ -1779,7 +1825,7 @@ export default function App() {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
-                            accessToken: state.krogerAccessToken,
+                            accessToken: token,
                             storeId: state.krogerStoreId,
                             items: cartItems.map((i) => ({
                               name: i.name || i.ingredient || i.label,

@@ -98,7 +98,6 @@ serve(async (req) => {
       )
     );
 
-    // If Kroger returned 401 on lookups, surface a real session-expired error
     if (results.some((r) => r.status === 401)) {
       return new Response(
         JSON.stringify({ error: 'Kroger session expired. Reconnect in Settings.' }),
