@@ -272,6 +272,22 @@ export default function App() {
     return null;
   }
 
+  function cleanWalmartTerm(raw) {
+    return (raw || '')
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/[½¼¾⅓⅔⅛⅜⅝⅞]/g, ' ')
+      .replace(/\b\d+(\.\d+)?(\/\d+)?\b/g, ' ')
+      .replace(
+        /\b(g|gram|grams|kg|oz|ounce|ounces|lb|lbs|pound|pounds|tsp|teaspoon|teaspoons|tbsp|tablespoon|tablespoons|cup|cups|ml|l|pinch|dash|bar|bars|can|cans|clove|cloves|slice|slices|package|pkg|box|bag|bunch|sprig|sprigs|for|the|to|of|and|with|on|top)\b/g,
+        ' '
+      )
+      .replace(/[^a-z\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+
 
   const handleFindKrogerStores = async (zip) => {
     const cleanZip = (zip || '').trim();
@@ -1862,6 +1878,51 @@ export default function App() {
                   Connect <strong>Kroger ClickList</strong> in <strong>Settings</strong> to enable
                   one-tap cart push.
                 </p>
+              )}
+
+              {/* Walmart Pickup — Option A (Smart Search Links + Copy Clean List) */}
+              {cartItems.length > 0 && (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    onClick={() => {
+                      const cleanLines = cartItems.map((i) => {
+                        const raw = i.name || i.ingredient || i.label || '';
+                        const cleaned = cleanWalmartTerm(raw) || raw;
+                        const qty = Math.max(1, Math.round(Number(i.quantity) || 1));
+                        return qty > 1 ? `${qty}x ${cleaned}` : cleaned;
+                      });
+                      const text = cleanLines.join('\n');
+                      if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(text).then(
+                          () => showToast(`Copied ${cleanLines.length} clean items for Walmart!`),
+                          () => showToast('Copy failed — please allow clipboard access.')
+                        );
+                      } else {
+                        showToast('Clipboard not available in this browser.');
+                      }
+                    }}
+                    className={`w-full py-2 rounded-xl text-[11px] font-bold border ${borderClass} hover:opacity-90`}
+                    style={{ color: theme.accent }}
+                  >
+                    Copy Walmart List
+                  </button>
+                  <button
+                    onClick={() => {
+                      const firstRaw = cartItems[0]?.name || cartItems[0]?.ingredient || cartItems[0]?.label || '';
+                      const term = cleanWalmartTerm(firstRaw) || firstRaw;
+                      if (!term) return;
+                      window.open(
+                        `https://www.walmart.com/search?q=${encodeURIComponent(term)}`,
+                        '_blank',
+                        'noopener,noreferrer'
+                      );
+                      showToast(`Opened Walmart search for "${term}"`);
+                    }}
+                    className="w-full py-2 rounded-xl text-[11px] font-extrabold bg-[#0071CE] text-white hover:opacity-90"
+                  >
+                    Shop on Walmart
+                  </button>
+                </div>
               )}
             </div>
 
