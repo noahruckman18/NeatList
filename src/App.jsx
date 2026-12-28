@@ -346,6 +346,14 @@ export default function App() {
   const [viewingRecipe, setViewingRecipe] = useState(null);
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [walkthroughStep, setWalkthroughStep] = useState(0);
+  const [walkthroughOpen, setWalkthroughOpen] = useState(() => {
+    try {
+      return localStorage.getItem('neatlist_walkthrough_done') !== '1';
+    } catch {
+      return false;
+    }
+  });
   const [pinForm, setPinForm] = useState({
     title: '',
     pinUrl: '',
@@ -672,11 +680,11 @@ export default function App() {
   const handleFetchPinterestUrl = async () => {
     const rawUrl = (pinForm.pinUrl || '').trim();
     if (!rawUrl) {
-      showToast('Paste a Pinterest or recipe URL first.');
+      showToast('Paste any recipe URL first.');
       return;
     }
     try {
-      showToast('Fetching recipe from Pinterest...');
+      showToast('NeatFetch is grabbing your recipe...');
       const res = await fetch(
         `https://qsudzimahgzeamahewkw.supabase.co/functions/v1/pinterest-import?url=${encodeURIComponent(rawUrl)}`
       );
@@ -698,10 +706,10 @@ export default function App() {
         rawIngredients: fetchedIngs.join('\n'),
         instructionsText: fetchedSteps.join('\n'),
       }));
-      showToast('Pulled recipe details & link from Pinterest!');
+      showToast('NeatFetch pulled your recipe details!');
     } catch (err) {
-      console.warn('Pinterest fetch failed:', err);
-      showToast('Could not auto-fetch that link. Deploy pinterest-import or paste details below.');
+      console.warn('NeatFetch failed:', err);
+      showToast('NeatFetch could not auto-fetch that link. Paste the details below instead.');
     }
   };
 
@@ -1171,12 +1179,7 @@ export default function App() {
                   Log In
                 </button>
               )}
-              <button
-                onClick={() => setPinModalOpen(true)}
-                className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-full bg-rose-600 text-white"
-              >
-                <Plus className="w-3 h-3" /> Pin
-              </button>
+
               <button
                 onClick={() => setState((p) => ({ ...p, snapOnly: !p.snapOnly }))}
                 className="text-[10px] font-bold px-2.5 py-1.5 rounded-full border"
@@ -2306,6 +2309,35 @@ export default function App() {
               </div>
             </div>
 
+            <div
+              className={`rounded-2xl p-4 border ${borderClass} space-y-2`}
+              style={{ backgroundColor: theme.card }}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-extrabold">App Walkthrough</h3>
+                  <p className={`text-[11px] ${mutedText}`}>
+                    Replay the quick guided tour explaining each screen and feature in NeatList.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      localStorage.removeItem('neatlist_walkthrough_done');
+                    } catch {}
+                    setWalkthroughStep(0);
+                    setWalkthroughOpen(true);
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold shrink-0"
+                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                >
+                  Replay Walkthrough
+                </button>
+              </div>
+            </div>
+
+
 
             <div
               className={`rounded-2xl p-4 border ${borderClass} space-y-2`}
@@ -2874,7 +2906,14 @@ export default function App() {
             style={{ backgroundColor: theme.surface }}
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-extrabold text-sm">Send Recipe from Pinterest</h2>
+              <div>
+                <h2 className="font-extrabold text-sm">NeatFetch — Import Any Recipe</h2>
+                <p className={`text-[11px] mt-0.5 ${mutedText}`}>
+                  Paste a link from any recipe website (blogs, Allrecipes, Pinterest, etc.) and tap
+                  Fetch — NeatFetch will pull the title, ingredients, and instructions straight into
+                  your Recipe Book.
+                </p>
+              </div>
               <button type="button" onClick={() => setPinModalOpen(false)}>
                 <X className="w-4 h-4" />
               </button>
@@ -2896,7 +2935,7 @@ export default function App() {
             <div className="flex gap-2">
               <input
                 type="url"
-                placeholder="Paste Pinterest or recipe URL..."
+                placeholder="Paste any recipe URL (blog, Pinterest, etc.)..."
                 value={pinForm.pinUrl}
                 onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
                 className={`flex-1 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
@@ -2961,7 +3000,7 @@ export default function App() {
               className="w-full py-2.5 rounded-xl text-xs font-extrabold"
               style={{ backgroundColor: theme.accent, color: theme.accentText }}
             >
-              Save to Pinterest Folder &amp; Plan
+              Save to Recipe Book &amp; Plan
             </button>
           </form>
         </div>
@@ -2999,6 +3038,98 @@ export default function App() {
           {toast}
         </div>
       )}
+
+      {/* First-Time Guided Walkthrough Tutorial */}
+      {walkthroughOpen && (() => {
+        const steps = [
+          {
+            title: 'Welcome to NeatList',
+            body: 'Let\'s take a quick 30-second tour of your meal planner, recipe book, grocery cart, and store integrations.',
+          },
+          {
+            title: 'Meal Plan & Categories',
+            body: 'Plan Breakfast, Lunch, Dinner, Snack, and Dessert across the week. Tap any slot to pick a recipe or swap meals.',
+          },
+          {
+            title: 'Recipe Book & NeatFetch',
+            body: 'Open your Recipe Book to browse saved meals, create custom recipes, or tap NeatFetch to paste any recipe URL and automatically import it.',
+          },
+          {
+            title: 'Smart Grocery Cart',
+            body: 'Your cart combines ingredients across your weekly plan. Connect Pay Less / Kroger ClickList or Walmart Pickup in Settings to unlock one-tap cart push or clean Walmart lists.',
+          },
+          {
+            title: 'Settings & Replay',
+            body: 'Connect your preferred stores, set your weekly grocery budget, and tap Replay Walkthrough anytime if you want to see this tour again.',
+          },
+        ];
+        const current = steps[walkthroughStep] || steps[0];
+        const isLast = walkthroughStep >= steps.length - 1;
+        const finishWalkthrough = () => {
+          try {
+            localStorage.setItem('neatlist_walkthrough_done', '1');
+          } catch {}
+          setWalkthroughOpen(false);
+        };
+        return (
+          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+              className={`w-full max-w-md rounded-2xl p-5 border ${borderClass} space-y-4`}
+              style={{ backgroundColor: theme.card }}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                    Step {walkthroughStep + 1} of {steps.length}
+                  </p>
+                  <h2 className="font-extrabold text-base mt-0.5">{current.title}</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={finishWalkthrough}
+                  className={`text-[11px] font-bold ${mutedText} hover:opacity-100`}
+                >
+                  Skip
+                </button>
+              </div>
+              <p className={`text-xs leading-relaxed ${mutedText}`}>{current.body}</p>
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  type="button"
+                  disabled={walkthroughStep === 0}
+                  onClick={() => setWalkthroughStep((s) => Math.max(0, s - 1))}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${borderClass} disabled:opacity-30`}
+                >
+                  Back
+                </button>
+                <div className="flex gap-1.5">
+                  {steps.map((_, i) => (
+                    <span
+                      key={i}
+                      className="w-2 h-2 rounded-full"
+                      style={{
+                        backgroundColor: i === walkthroughStep ? theme.accent : 'rgba(255,255,255,0.2)',
+                      }}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isLast) finishWalkthrough();
+                    else setWalkthroughStep((s) => s + 1);
+                  }}
+                  className="px-4 py-1.5 rounded-xl text-xs font-extrabold"
+                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                >
+                  {isLast ? 'Done' : 'Next'}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
     </div>
   );
 }
