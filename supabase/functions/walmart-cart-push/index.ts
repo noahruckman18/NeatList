@@ -47,6 +47,7 @@ serve(async (req) => {
       };
     });
 
+    // Option A fallback while waiting on Walmart.io Public Key / Production approval
     if (!consumerId || !privateKey) {
       return new Response(
         JSON.stringify({
@@ -58,6 +59,7 @@ serve(async (req) => {
       );
     }
 
+    // Option B (live Affiliate Product API lookup + pre-filled cart link) activates once keys are set
     return new Response(
       JSON.stringify({
         mode: 'api_ready',

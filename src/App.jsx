@@ -1825,7 +1825,7 @@ export default function App() {
                   Save ~${summary.potentialSavings.toFixed(2)} — Swap All to Store Brand
                 </button>
               )}
-              {state.krogerConnected ? (
+              {state.krogerConnected && (
                 <button
                   onClick={async () => {
                     const token = await getValidKrogerToken();
@@ -1873,15 +1873,10 @@ export default function App() {
                 >
                   Push {cartItems.length} Items to Kroger ClickList
                 </button>
-              ) : (
-                <p className={`text-[11px] text-center py-1 ${mutedText}`}>
-                  Connect <strong>Kroger ClickList</strong> in <strong>Settings</strong> to enable
-                  one-tap cart push.
-                </p>
               )}
 
               {/* Walmart Pickup — Option A (Smart Search Links + Copy Clean List) */}
-              {cartItems.length > 0 && (
+              {state.walmartConnected && cartItems.length > 0 && (
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     onClick={() => {
@@ -1923,6 +1918,13 @@ export default function App() {
                     Shop on Walmart
                   </button>
                 </div>
+              )}
+
+              {!state.krogerConnected && !state.walmartConnected && (
+                <p className={`text-[11px] text-center py-1 ${mutedText}`}>
+                  Connect <strong>Kroger ClickList</strong> or <strong>Walmart Pickup</strong> in{' '}
+                  <strong>Settings</strong> to enable shopping actions.
+                </p>
               )}
             </div>
 
@@ -2255,6 +2257,55 @@ export default function App() {
                 )}
               </div>
             </div>
+
+            <div
+              className={`rounded-2xl p-4 border ${borderClass} space-y-3`}
+              style={{ backgroundColor: theme.card }}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-extrabold">Walmart Pickup</h3>
+                  <p className={`text-[11px] ${mutedText}`}>
+                    Enable smart Walmart search links and clean copyable grocery lists.
+                  </p>
+                </div>
+                <span
+                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${
+                    state.walmartConnected
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-white/15 opacity-70'
+                  }`}
+                >
+                  {state.walmartConnected ? 'Connected' : 'Not Connected'}
+                </span>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                {state.walmartConnected ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setState((p) => ({ ...p, walmartConnected: false }));
+                      showToast('Disconnected Walmart Pickup.');
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold border border-rose-500/40 text-rose-300 hover:bg-rose-500/10"
+                  >
+                    Disconnect
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setState((p) => ({ ...p, walmartConnected: true }));
+                      showToast('Walmart Pickup enabled!');
+                    }}
+                    className="px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#0071CE] text-white hover:opacity-90"
+                  >
+                    Connect Walmart Pickup
+                  </button>
+                )}
+              </div>
+            </div>
+
 
             <div
               className={`rounded-2xl p-4 border ${borderClass} space-y-2`}
