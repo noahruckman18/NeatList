@@ -1,6 +1,3 @@
-// Supabase Edge Function: /functions/v1/pinterest-import?url=https://...
-// Deploy with: npx supabase functions deploy pinterest-import --no-verify-jwt
-
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 
 const corsHeaders = {
@@ -8,39 +5,40 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-function findRecipeJsonLd(html: string) {
-  const regex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  let match;
-  while ((match = regex.exec(html)) !== null) {
-    try {
-      const parsed = JSON.parse(match[1].trim());
-      const items = Array.isArray(parsed)
-        ? parsed
-        : parsed['@graph']
-        ? parsed['@graph']
-        : [parsed];
-      for (const item of items) {
-        const type = item['@type'];
-        if (type === 'Recipe' || (Array.isArray(type) && type.includes('Recipe'))) {
-          return item;
-        }
-      }
-    } catch {
-      // skip invalid json-ld blocks
+function parseServingsFromValue(val: unknown): number | null {
+  if (typeof val === 'number' && val > 0) return Math.round(val);
+  if (Array.isArray(val)) {
+    for (const item of val) {
+      const parsed = parseServingsFromValue(item);
+      if (parsed) return parsed;
     }
+    return null;
+  }
+  if (typeof val === 'string') {
+    const m = val.match(/(\d+)/);
+    return m ? Number(m[1]) : null;
   }
   return null;
 }
 
-function cleanTitle(raw: string) {
-  if (!raw) return '';
-  return raw.split('|')[0].trim();
-}
-
-function getMeta(html: string, key: string) {
-  const re1 = new RegExp(`(?:property|name)=["']${key}["'][^>]*content=["']([^"']+)["']`, 'i');
-  const re2 = new RegExp(`content=["']([^"']+)["'][^>]*(?:property|name)=["']${key}["']`, 'i');
-  return (html.match(re1)?.[1] || html.match(re2)?.[1] || '').trim();
+function findRecipeJsonLd(html: string): any | null {
+  const regex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = regex.exec(html)) !== null) {
+    try {
+      const json = JSON.parse(match[1].trim());
+      const candidates = Array.isArray(json) ? json : json['@graph'] ? json['@graph'] : [json];
+      for (const c of candidates) {
+        const type = c?.['@type'];
+        if (type === 'Recipe' || (Array.isArray(type) && type.includes('Recipe'))) {
+          return c;
+        }
+      }
+    } catch {
+      // ignore malformed JSON-LD blocks
+    }
+  }
+  return null;
 }
 
 serve(async (req) => {
@@ -58,62 +56,55 @@ serve(async (req) => {
       });
     }
 
-    const pageRes = await fetch(targetUrl, {
+    const res = await fetch(targetUrl, {
       headers: {
-        'User-Agent':
-          'Mozilla/5.0 (compatible; NeatListRecipeBot/1.0; +https://noahruckman18.github.io/NeatList/)',
+        'User-Agent': 'Mozilla/5.0 (compatible; NeatListBot/1.0; +https://neatlist.app)',
       },
-      redirect: 'follow',
     });
-    const html = await pageRes.text();
+    const html = await res.text();
     const recipe = findRecipeJsonLd(html);
 
-    const ogTitle =
-      getMeta(html, 'og:title') ||
-      html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ||
-      '';
-    const ogDesc =
-      getMeta(html, 'og:description') ||
-      getMeta(html, 'description') ||
-      '';
+    let title = recipe?.name || '';
+    let description = recipe?.description || '';
+    let ingredients: string[] = Array.isArray(recipe?.recipeIngredient) ? recipe.recipeIngredient : [];
+    let instructions: string[] = [];
 
-    if (recipe) {
-      const ingredients = Array.isArray(recipe.recipeIngredient)
-        ? recipe.recipeIngredient.map((s: string) => s.trim()).filter(Boolean)
-        : [];
-      const instructions = Array.isArray(recipe.recipeInstructions)
-        ? recipe.recipeInstructions
-            .map((step: any) => (typeof step === 'string' ? step : step.text || ''))
-            .map((s: string) => s.trim())
-            .filter(Boolean)
-        : typeof recipe.recipeInstructions === 'string'
-        ? recipe.recipeInstructions.split(/\n+/).map((s: string) => s.trim()).filter(Boolean)
-        : [];
+    if (Array.isArray(recipe?.recipeInstructions)) {
+      instructions = recipe.recipeInstructions
+        .map((step: any) => (typeof step === 'string' ? step : step?.text || step?.name || ''))
+        .map((s: string) => s.trim())
+        .filter(Boolean);
+    } else if (typeof recipe?.recipeInstructions === 'string') {
+      instructions = recipe.recipeInstructions
+        .split(/\r?\n+/)
+        .map((s: string) => s.trim())
+        .filter(Boolean);
+    }
 
-      return new Response(
-        JSON.stringify({
-          title: cleanTitle(recipe.name || ogTitle),
-          description: (recipe.description || ogDesc || '').trim(),
-          sourceUrl: targetUrl,
-          ingredients: ingredients.length > 0 ? ingredients : ['View link for recipe'],
-          instructions: instructions.length > 0 ? instructions : ['View link for recipe'],
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    let servings = parseServingsFromValue(recipe?.recipeYield) || parseServingsFromValue(recipe?.servings);
+    if (!servings) {
+      const mHtml = html.match(/(?:servings?|yield)\s*[:\-]?\s*<[^>]*>\s*(\d+)|(?:servings?|yield)\s*[:\-]\s*(\d+)/i);
+      if (mHtml) servings = Number(mHtml[1] || mHtml[2]) || null;
+    }
+
+    if (!title) {
+      const mTitle = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+      if (mTitle) title = mTitle[1].trim();
     }
 
     return new Response(
       JSON.stringify({
-        title: cleanTitle(ogTitle),
-        description: ogDesc,
-        sourceUrl: targetUrl,
-        ingredients: ['View link for recipe'],
-        instructions: ['View link for recipe'],
+        title,
+        description,
+        ingredients,
+        instructions,
+        servings: servings || 4,
+        recipeYield: recipe?.recipeYield || null,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
+    return new Response(JSON.stringify({ error: (err as Error).message }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
