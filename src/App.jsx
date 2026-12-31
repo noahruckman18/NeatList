@@ -559,6 +559,8 @@ export default function App() {
             instructions: row.instructions || [],
             sourceUrl: row.source_url || '',
             tags: row.tags || [],
+            macros: row.macros || null,
+            micronutrients: row.micronutrients || null,
             folder: 'Community',
             isCommunity: true,
           }))
@@ -598,6 +600,8 @@ export default function App() {
           instructions: recipe.instructions || [],
           source_url: recipe.sourceUrl || '',
           tags: recipe.tags || [],
+          macros: recipe.macros || null,
+          micronutrients: recipe.micronutrients || null,
         })
         .select('id')
         .single();
@@ -1548,6 +1552,28 @@ export default function App() {
                 <span>Community ({communityRecipes.length})</span>
               </button>
             </div>
+
+            {/* NeatFetch — Import from any URL (Recipe Book only) */}
+            <button
+              type="button"
+              onClick={() => setPinModalOpen(true)}
+              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border ${borderClass} text-left hover:opacity-90`}
+              style={{ backgroundColor: theme.card }}
+            >
+              <div>
+                <p className="text-xs font-extrabold">NeatFetch — Import Recipe from URL</p>
+                <p className={`text-[10px] ${mutedText}`}>
+                  Paste a link from any recipe website to pull ingredients &amp; steps into My Book.
+                </p>
+              </div>
+              <span
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold"
+                style={{ backgroundColor: theme.accent, color: theme.accentText }}
+              >
+                <Plus className="w-3 h-3" /> Fetch URL
+              </span>
+            </button>
+
             <div className="relative">
               <Search className={`w-4 h-4 absolute left-3 top-2.5 ${mutedText}`} />
               <input
@@ -1669,15 +1695,29 @@ export default function App() {
                                 {Number(r.estimatedCost).toFixed(2)}
                               </p>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => addCommunityToMyBook(r)}
-                              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold"
-                              style={{ backgroundColor: theme.accent, color: theme.accentText }}
-                            >
-                              <BookmarkPlus className="w-3.5 h-3.5" />
-                              <span>Add to My Book</span>
-                            </button>
+                            {state.recipes.some(
+                              (saved) =>
+                                saved.communityId === r.communityId ||
+                                saved.id === r.id ||
+                                (saved.title || '').trim().toLowerCase() ===
+                                  (r.title || '').trim().toLowerCase()
+                            ) ? (
+                              <span
+                                className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-bold border ${borderClass} opacity-70`}
+                              >
+                                In My Book
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => addCommunityToMyBook(r)}
+                                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold"
+                                style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                              >
+                                <BookmarkPlus className="w-3.5 h-3.5" />
+                                <span>Add to My Book</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
