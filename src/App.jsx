@@ -287,8 +287,6 @@ export default function App() {
       .trim();
   }
 
-
-
   const handleFindKrogerStores = async (zip) => {
     const cleanZip = (zip || '').trim();
     if (cleanZip.length !== 5) {
@@ -327,6 +325,7 @@ export default function App() {
       showToast('Could not reach live store search. Check your Edge Function deployment.');
     }
   };
+
   const [communityRecipes, setCommunityRecipes] = useState([]);
   const [communityLoading, setCommunityLoading] = useState(false);
   const [shareCustomToCommunity, setShareCustomToCommunity] = useState(false);
@@ -658,6 +657,46 @@ export default function App() {
       fetchCommunityRecipes();
     } catch (err) {
       showToast(err.message || 'Could not remove shared recipe.');
+    }
+  };
+
+  const handleCalculateNutrition = async (recipe) => {
+    if (!recipe || !Array.isArray(recipe.ingredients) || recipe.ingredients.length === 0) {
+      showToast('Add ingredients first to calculate nutrition.');
+      return;
+    }
+    try {
+      showToast('Calculating nutrition via USDA...');
+      const res = await fetch(
+        'https://qsudzimahgzeamahewkw.supabase.co/functions/v1/recipe-nutrition',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ingredients: recipe.ingredients,
+            servings: recipe.servings || 4,
+          }),
+        }
+      );
+      if (!res.ok) throw new Error('Nutrition lookup failed');
+      const data = await res.json();
+      const updated = {
+        ...recipe,
+        macros: data.macros || recipe.macros,
+        micronutrients: data.micronutrients || recipe.micronutrients,
+      };
+      setViewingRecipe((v) => (v ? { ...v, recipe: updated } : v));
+      setState((prev) => ({
+        ...prev,
+        recipes: prev.recipes.map((r) => (r.id === recipe.id ? updated : r)),
+      }));
+      setCommunityRecipes((prev) =>
+        prev.map((r) => (r.id === recipe.id ? updated : r))
+      );
+      showToast('Macros & micronutrients updated!');
+    } catch (err) {
+      console.error('Nutrition calculation error:', err);
+      showToast('Could not calculate nutrition right now.');
     }
   };
 
@@ -2401,8 +2440,6 @@ export default function App() {
               </div>
             </div>
 
-
-
             <div
               className={`rounded-2xl p-4 border ${borderClass} space-y-2`}
               style={{ backgroundColor: theme.card }}
@@ -2683,7 +2720,8 @@ export default function App() {
                 </div>
               </div>
 
-              {recipe.macros && (
+              {/* Macros & Micronutrients */}
+              {recipe.macros ? (
                 <div className="space-y-1.5">
                   <p className="text-xs font-bold">Macros (Per Serving)</p>
                   <div className="grid grid-cols-4 gap-2 text-center">
@@ -2702,6 +2740,50 @@ export default function App() {
                         <p className={`text-[9px] uppercase font-bold ${mutedText}`}>{m.label}</p>
                       </div>
                     ))}
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleCalculateNutrition(recipe)}
+                  className={`w-full py-2 rounded-xl text-xs font-bold border ${borderClass} hover:opacity-90`}
+                  style={{ color: theme.accent }}
+                >
+                  Calculate Macros &amp; Micronutrients (USDA)
+                </button>
+              )}
+
+              {recipe.micronutrients && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-bold">Micronutrients (Per Serving)</p>
+                  <div
+                    className={`rounded-xl p-3 border ${borderClass} grid grid-cols-3 gap-2 text-center`}
+                    style={{ backgroundColor: theme.card }}
+                  >
+                    <div>
+                      <p className="text-[11px] font-bold">{recipe.micronutrients.fiber_g}g</p>
+                      <p className={`text-[9px] ${mutedText}`}>Fiber</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold">{recipe.micronutrients.sodium_mg}mg</p>
+                      <p className={`text-[9px] ${mutedText}`}>Sodium</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold">{recipe.micronutrients.potassium_mg}mg</p>
+                      <p className={`text-[9px] ${mutedText}`}>Potassium</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold">{recipe.micronutrients.calcium_mg}mg</p>
+                      <p className={`text-[9px] ${mutedText}`}>Calcium</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold">{recipe.micronutrients.iron_mg}mg</p>
+                      <p className={`text-[9px] ${mutedText}`}>Iron</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold">{recipe.micronutrients.vitamin_c_mg}mg</p>
+                      <p className={`text-[9px] ${mutedText}`}>Vit C</p>
+                    </div>
                   </div>
                 </div>
               )}
@@ -2961,7 +3043,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Pinterest Import Modal */}
+      {/* NeatFetch Import Modal */}
       {pinModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
