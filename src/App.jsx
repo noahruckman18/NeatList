@@ -585,6 +585,30 @@ export default function App() {
       return null;
     }
     try {
+      let computedMacros = recipe.macros || null;
+      let computedMicros = recipe.micronutrients || null;
+      if (!computedMicros && Array.isArray(recipe.ingredients) && recipe.ingredients.length > 0) {
+        try {
+          const nutRes = await fetch(
+            'https://qsudzimahgzeamahewkw.supabase.co/functions/v1/recipe-nutrition',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                ingredients: recipe.ingredients,
+                servings: recipe.servings || 4,
+              }),
+            }
+          );
+          if (nutRes.ok) {
+            const nutData = await nutRes.json();
+            if (!computedMacros && nutData.macros) computedMacros = nutData.macros;
+            if (nutData.micronutrients) computedMicros = nutData.micronutrients;
+          }
+        } catch (nutErr) {
+          console.warn('Nutrition lookup skipped:', nutErr);
+        }
+      }
       const { data, error } = await supabase
         .from('community_recipes')
         .insert({
@@ -600,8 +624,8 @@ export default function App() {
           instructions: recipe.instructions || [],
           source_url: recipe.sourceUrl || '',
           tags: recipe.tags || [],
-          macros: recipe.macros || null,
-          micronutrients: recipe.micronutrients || null,
+          macros: computedMacros,
+          micronutrients: computedMicros,
         })
         .select('id')
         .single();
