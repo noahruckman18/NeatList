@@ -280,7 +280,6 @@ export default function App() {
     const base = Math.max(1, Number(baseServings) || 4);
     const target = Math.max(1, Number(targetServings) || base);
     const ratio = target / base;
-    if (Math.abs(ratio - 1) < 0.001) return clean;
 
     const uniMap = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1/3, '⅔': 2/3, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875 };
     let normalized = clean;
@@ -293,7 +292,7 @@ export default function App() {
     }
 
     const fmtNum = (n) => {
-      if (Number.isInteger(n)) return String(n);
+      if (Math.abs(n - Math.round(n)) < 0.02) return String(Math.round(n));
       const rounded = Math.round(n * 100) / 100;
       const fracMap = [
         [0.25, '1/4'],
@@ -305,35 +304,126 @@ export default function App() {
       const whole = Math.floor(rounded);
       const rem = rounded - whole;
       for (const [fv, fs] of fracMap) {
-        if (Math.abs(rem - fv) < 0.04) {
+        if (Math.abs(rem - fv) < 0.05) {
           return whole > 0 ? `${whole} ${fs}` : fs;
         }
       }
-      return String(rounded).replace(/\.0+$/, '');
+      return String(Math.round(rounded * 10) / 10).replace(/\.0+$/, '');
+    };
+
+    // Upgrade to highest sensible kitchen unit (tsp -> tbsp -> cup, oz -> lb)
+    const upgradeUnit = (qty, restText) => {
+      const mUnit = restText.match(/^\s*(teaspoons?|tsp|tablespoons?|tbsp|ounces?|oz|cups?|pounds?|lbs?)\b(.*)$/i);
+      if (!mUnit) return `${fmtNum(qty)}${restText}`;
+      const rawUnit = mUnit[1].toLowerCase();
+      const tail = mUnit[2] || '';
+
+      const isTsp = rawUnit.startsWith('tsp') || rawUnit.startsWith('teaspoon');
+      const isTbsp = rawUnit.startsWith('tbsp') || rawUnit.startsWith('tablespoon');
+      const isOz = rawUnit.startsWith('oz') || rawUnit.startsWith('ounce');
+      const isCup = rawUnit.startsWith('cup');
+      const isLb = rawUnit.startsWith('lb') || rawUnit.startsWith('pound');
+
+      let finalQty = qty;
+      let finalUnit = mUnit[1];
+
+      if (isTsp) {
+        if (finalQty >= 48) {
+          finalQty = finalQty / 48;
+          finalUnit = Math.abs(finalQty - 1) < 0.02 ? 'cup' : 'cups';
+        } else if (finalQty >= 3) {
+          finalQty = finalQty / 3;
+          finalUnit = 'tbsp';
+        } else {
+          finalUnit = 'tsp';
+        }
+      } else if (isTbsp) {
+        if (finalQty >= 16 || (finalQty >= 4 && Math.abs((finalQty / 4) - Math.round(finalQty / 4)) < 0.05)) {
+          finalQty = finalQty / 16;
+          finalUnit = Math.abs(finalQty - 1) < 0.02 ? 'cup' : 'cups';
+        } else {
+          finalUnit = 'tbsp';
+        }
+      } else if (isOz) {
+        if (finalQty >= 16) {
+          finalQty = finalQty / 16;
+          finalUnit = Math.abs(finalQty - 1) < 0.02 ? 'lb' : 'lbs';
+        } else {
+          finalUnit = 'oz';
+        }
+      } else if (isCup) {
+        finalUnit = Math.abs(finalQty - 1) < 0.02 ? 'cup' : 'cups';
+      } else if (isLb) {
+        finalUnit = Math.abs(finalQty - 1) < 0.02 ? 'lb' : 'lbs';
+      }
+
+      return `${fmtNum(finalQty)} ${finalUnit}${tail}`;
     };
 
     // Match leading mixed number "1 1/4", fraction "1/2", or decimal/integer "2"
     const mMixed = normalized.match(/^(\d+)\s+(\d+)\/(\d+)\b(.*)$/);
     if (mMixed) {
       const qty = Number(mMixed[1]) + Number(mMixed[2]) / Math.max(1, Number(mMixed[3]));
-      return `${fmtNum(qty * ratio)}${mMixed[4]}`;
+      return upgradeUnit(qty * ratio, mMixed[4]);
     }
     const mFrac = normalized.match(/^(\d+)\/(\d+)\b(.*)$/);
     if (mFrac) {
       const qty = Number(mFrac[1]) / Math.max(1, Number(mFrac[2]));
-      return `${fmtNum(qty * ratio)}${mFrac[3]}`;
+      return upgradeUnit(qty * ratio, mFrac[3]);
     }
     const mDec = normalized.match(/^(\d+(?:\.\d+)?)\b(.*)$/);
     if (mDec) {
       const qty = Number(mDec[1]);
-      return `${fmtNum(qty * ratio)}${mDec[2]}`;
+      return upgradeUnit(qty * ratio, mDec[2]);
     }
     return clean;
   }
 
+  function convertGramsToUS(text) {
+    if (!text) return '';
+    // Match leading "<num> g|gram|grams"
+    const m = String(text).match(/^(\d+(?:\.\d+)?)\s*(?:g|grams?)\b(.*)$/i);
+    if (!m) return text;
+    const g = Number(m[1]);
+    const rest = m[2] || '';
+    const lower = rest.toLowerCase();
+
+    // Rough kitchen-friendly gram-to-cup densities
+    let gramsPerCup = 120; // default (flour, dry goods)
+    if (/butter|margarine|shortening/.test(lower)) gramsPerCup = 227;
+    else if (/granulated sugar|white sugar|sugar/.test(lower)) gramsPerCup = 200;
+    else if (/brown sugar/.test(lower)) gramsPerCup = 213;
+    else if (/milk|cream|water|oil|broth|juice|honey|syrup/.test(lower)) gramsPerCup = 240;
+    else if (/cheese|chocolate chip|chips/.test(lower)) gramsPerCup = 170;
+
+    const roundQuarter = (val) => Math.max(0.25, Math.round(val * 4) / 4);
+    const fmtFrac = (n) => {
+      const whole = Math.floor(n);
+      const rem = Math.round((n - whole) * 100) / 100;
+      if (Math.abs(rem - 0.25) < 0.05) return whole > 0 ? `${whole} 1/4` : '1/4';
+      if (Math.abs(rem - 0.5) < 0.05) return whole > 0 ? `${whole} 1/2` : '1/2';
+      if (Math.abs(rem - 0.75) < 0.05) return whole > 0 ? `${whole} 3/4` : '3/4';
+      return whole > 0 ? String(whole) : String(Math.round(n * 10) / 10);
+    };
+
+    const cups = g / gramsPerCup;
+    if (cups >= 0.25) {
+      const c = roundQuarter(cups);
+      return `${fmtFrac(c)} ${c === 1 ? 'cup' : 'cups'}${rest}`;
+    }
+    const tbsp = g / (gramsPerCup / 16);
+    if (tbsp >= 1) {
+      const t = Math.round(tbsp * 2) / 2;
+      return `${t} tbsp${rest}`;
+    }
+    const tsp = g / (gramsPerCup / 48);
+    return `${Math.max(0.25, Math.round(tsp * 4) / 4)} tsp${rest}`;
+  }
+
   function formatIngredientDisplay(name) {
     if (!name) return '';
-    return String(name).replace(/\b(\d+)([1-9])\/(2|3|4|8)\b/g, '$1 $2/$3');
+    const cleaned = String(name).replace(/\b(\d+)([1-9])\/(2|3|4|8)\b/g, '$1 $2/$3');
+    return convertGramsToUS(cleaned);
   }
 
   function cleanWalmartTerm(raw) {
@@ -426,6 +516,7 @@ export default function App() {
     mealType: 'Dinner',
     prepMinutes: 15,
     cookMinutes: 20,
+    servings: 4,
     rawIngredients: '',
     instructionsText: '',
   });
@@ -831,11 +922,18 @@ export default function App() {
         Array.isArray(data.instructions) && data.instructions.length > 0
           ? data.instructions
           : ['View link for recipe'];
+      const rawYield = data.servings ?? data.recipeYield ?? data.yield;
+      const parsedServings = (() => {
+        if (typeof rawYield === 'number' && rawYield > 0) return rawYield;
+        const m = String(rawYield || '').match(/(\d+)/);
+        return m ? Number(m[1]) : null;
+      })();
       setPinForm((p) => ({
         ...p,
         title: (data.title || p.title || '').split('|')[0].trim(),
         mealType: /cookie|cake|brownie|pie|dessert|muffin|cupcake|fudge|pudding/i.test(data.title || p.title || '') ? 'Dessert' : p.mealType,
         description: data.description || p.description,
+        servings: parsedServings || p.servings || 4,
         rawIngredients: fetchedIngs.join('\n'),
         instructionsText: fetchedSteps.join('\n'),
       }));
@@ -3172,7 +3270,18 @@ export default function App() {
                 Fetch
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className={`block text-[10px] font-bold mb-1 ${mutedText}`}>Original Servings</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={pinForm.servings || 4}
+                  onChange={(e) => setPinForm((p) => ({ ...p, servings: Number(e.target.value) || 4 }))}
+                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                />
+              </div>
+              <div className="col-span-2 grid grid-cols-2 gap-2 items-end">
               <select
                 value={pinForm.targetDayIdx}
                 onChange={(e) => setPinForm((p) => ({ ...p, targetDayIdx: e.target.value }))}
@@ -3195,6 +3304,7 @@ export default function App() {
                   </option>
                 ))}
               </select>
+              </div>
             </div>
             <textarea
               rows={3}
