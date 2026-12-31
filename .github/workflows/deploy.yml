@@ -40,11 +40,12 @@ jobs:
             supabase functions deploy kroger-auth --no-verify-jwt
             supabase functions deploy kroger-cart-push --no-verify-jwt
             supabase functions deploy walmart-cart-push --no-verify-jwt
+            supabase functions deploy recipe-nutrition --no-verify-jwt
           else
             echo "Supabase secrets not configured — skipping Edge Function deploy."
           fi
 
-build-and-deploy:
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
