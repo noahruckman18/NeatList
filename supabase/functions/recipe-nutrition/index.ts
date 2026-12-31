@@ -7,22 +7,103 @@ const corsHeaders = {
 
 const USDA_API_KEY = Deno.env.get('USDA_API_KEY') || 'DEMO_KEY';
 
-function cleanIngredientQuery(raw: string): string {
-  return (raw || '')
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/[½¼¾⅓⅔⅛⅜⅝⅞]/g, ' ')
-    .replace(/\b\d+(\.\d+)?(\/\d+)?\b/g, ' ')
-    .replace(
-      /\b(g|gram|grams|kg|oz|ounce|ounces|lb|lbs|pound|pounds|tsp|teaspoon|teaspoons|tbsp|tablespoon|tablespoons|cup|cups|ml|l|pinch|dash|bar|bars|can|cans|clove|cloves|slice|slices|package|pkg|box|bag|bunch|sprig|sprigs|for|the|to|of|and|with|on|top)\b/g,
-      ' '
-    )
+const UNIT_TO_GRAMS: Record<string, number> = {
+  g: 1,
+  gram: 1,
+  grams: 1,
+  kg: 1000,
+  oz: 28.35,
+  ounce: 28.35,
+  ounces: 28.35,
+  lb: 453.59,
+  lbs: 453.59,
+  pound: 453.59,
+  pounds: 453.59,
+  tsp: 5,
+  teaspoon: 5,
+  teaspoons: 5,
+  tbsp: 15,
+  tablespoon: 15,
+  tablespoons: 15,
+  cup: 240,
+  cups: 240,
+  ml: 1,
+  l: 1000,
+  clove: 3,
+  cloves: 3,
+  slice: 28,
+  slices: 28,
+  can: 400,
+  cans: 400,
+  pinch: 0.5,
+  dash: 0.5,
+};
+
+const UNICODE_FRACTIONS: Record<string, number> = {
+  '½': 0.5,
+  '¼': 0.25,
+  '¾': 0.75,
+  '⅓': 0.333,
+  '⅔': 0.667,
+  '⅛': 0.125,
+  '⅜': 0.375,
+  '⅝': 0.625,
+  '⅞': 0.875,
+};
+
+function parseQuantity(raw: string): number {
+  let s = (raw || '').trim();
+  for (const [glyph, val] of Object.entries(UNICODE_FRACTIONS)) {
+    if (s.includes(glyph)) {
+      s = s.replace(glyph, ` ${val}`).trim();
+    }
+  }
+  const mixedMatch = s.match(/^(\d+)\s+(\d+)\/(\d+)/);
+  if (mixedMatch) {
+    return Number(mixedMatch[1]) + Number(mixedMatch[2]) / Math.max(1, Number(mixedMatch[3]));
+  }
+  const fracMatch = s.match(/^(\d+)\/(\d+)/);
+  if (fracMatch) {
+    return Number(fracMatch[1]) / Math.max(1, Number(fracMatch[2]));
+  }
+  const numMatch = s.match(/^(\d+(?:\.\d+)?)/);
+  if (numMatch) {
+    return Number(numMatch[1]);
+  }
+  return 1;
+}
+
+function parseIngredientToGramsAndQuery(raw: string): { grams: number; query: string } {
+  const lower = (raw || '').toLowerCase().replace(/\([^)]*\)/g, ' ').trim();
+
+  const qtyMatch = lower.match(/^([0-9\s\/\.½¼¾⅓⅔⅛⅜⅝⅞]+)/);
+  const qty = qtyMatch ? parseQuantity(qtyMatch[1]) : 1;
+  const rest = qtyMatch ? lower.slice(qtyMatch[0].length).trim() : lower;
+
+  const unitKeys = Object.keys(UNIT_TO_GRAMS).sort((a, b) => b.length - a.length);
+  const unitRegex = new RegExp(`^(${unitKeys.join('|')})\\b`);
+  const unitMatch = rest.match(unitRegex);
+
+  let grams = 100;
+  let query = rest;
+
+  if (unitMatch) {
+    const unit = unitMatch[1];
+    grams = qty * UNIT_TO_GRAMS[unit];
+    query = rest.slice(unitMatch[0].length).trim();
+  } else {
+    grams = qty > 0 ? Math.min(qty * 80, 600) : 100;
+  }
+
+  query = query
+    .replace(/\b(for|the|to|of|and|with|on|top|sliced|grated|shredded|diced|chopped|minced|melted|fresh|large|small|medium)\b/g, ' ')
     .replace(/[^a-z\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+
+  return { grams: Math.max(1, grams), query };
 }
 
-// Extract key nutrient value by USDA nutrient name/number
 function getNutrient(nutrients: any[], targets: string[]): number {
   for (const n of nutrients || []) {
     const name = (n.nutrientName || '').toLowerCase();
@@ -49,9 +130,7 @@ serve(async (req) => {
 
     const srv = Math.max(1, Number(servings) || 4);
 
-    // Aggregate per 100g-normalized approximations across ingredients
     const totals = {
-      calories: 0,
       protein: 0,
       carbs: 0,
       fat: 0,
@@ -69,11 +148,15 @@ serve(async (req) => {
     await Promise.all(
       ingredients.slice(0, 20).map(async (ing: any) => {
         const rawText = typeof ing === 'string' ? ing : (ing?.name || ing?.item || '');
-        const query = cleanIngredientQuery(rawText);
+        const { grams, query } = parseIngredientToGramsAndQuery(rawText);
         if (!query) return;
 
+        const isPureSalt = /\bsalt\b/.test(query) && !/\b(unsalted|garlic|seasoned|celery)\b/.test(query);
+        const effectiveGrams = isPureSalt ? Math.min(grams, 2) : grams;
+        const scale = effectiveGrams / 100;
+
         try {
-          const url = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&pageSize=1&api_key=${encodeURIComponent(USDA_API_KEY)}`;
+          const url = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&dataType=${encodeURIComponent('Foundation,SR Legacy')}&pageSize=3&api_key=${encodeURIComponent(USDA_API_KEY)}`;
           const res = await fetch(url);
           if (!res.ok) return;
           const data = await res.json();
@@ -82,29 +165,28 @@ serve(async (req) => {
 
           matched++;
           const fn = food.foodNutrients;
-          totals.calories += getNutrient(fn, ['energy']);
-          totals.protein += getNutrient(fn, ['protein']);
-          totals.carbs += getNutrient(fn, ['carbohydrate']);
-          totals.fat += getNutrient(fn, ['total lipid']);
-          totals.fiber += getNutrient(fn, ['fiber']);
-          totals.sodium += getNutrient(fn, ['sodium']);
-          totals.potassium += getNutrient(fn, ['potassium']);
-          totals.calcium += getNutrient(fn, ['calcium']);
-          totals.iron += getNutrient(fn, ['iron']);
-          totals.vitaminC += getNutrient(fn, ['vitamin c', 'ascorbic']);
-          totals.vitaminD += getNutrient(fn, ['vitamin d']);
+          totals.protein += getNutrient(fn, ['protein']) * scale;
+          totals.carbs += getNutrient(fn, ['carbohydrate, by difference', 'carbohydrate']) * scale;
+          totals.fat += getNutrient(fn, ['total lipid (fat)', 'total lipid']) * scale;
+          totals.fiber += getNutrient(fn, ['fiber, total dietary', 'fiber']) * scale;
+          totals.sodium += getNutrient(fn, ['sodium, na', 'sodium']) * scale;
+          totals.potassium += getNutrient(fn, ['potassium, k', 'potassium']) * scale;
+          totals.calcium += getNutrient(fn, ['calcium, ca', 'calcium']) * scale;
+          totals.iron += getNutrient(fn, ['iron, fe', 'iron']) * scale;
+          totals.vitaminC += getNutrient(fn, ['vitamin c', 'ascorbic']) * scale;
+          totals.vitaminD += getNutrient(fn, ['vitamin d']) * scale;
         } catch {
           // ignore individual lookup errors
         }
       })
     );
 
-    const macros = {
-      calories: Math.round(totals.calories / srv),
-      protein: Math.round(totals.protein / srv),
-      carbs: Math.round(totals.carbs / srv),
-      fat: Math.round(totals.fat / srv),
-    };
+    const protein = Math.round(totals.protein / srv);
+    const carbs = Math.round(totals.carbs / srv);
+    const fat = Math.round(totals.fat / srv);
+    const calories = Math.round(protein * 4 + carbs * 4 + fat * 9);
+
+    const macros = { calories, protein, carbs, fat };
 
     const micronutrients = {
       fiber_g: Math.round((totals.fiber / srv) * 10) / 10,

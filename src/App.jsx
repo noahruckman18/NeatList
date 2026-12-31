@@ -287,6 +287,8 @@ export default function App() {
       .trim();
   }
 
+
+
   const handleFindKrogerStores = async (zip) => {
     const cleanZip = (zip || '').trim();
     if (cleanZip.length !== 5) {
@@ -325,7 +327,6 @@ export default function App() {
       showToast('Could not reach live store search. Check your Edge Function deployment.');
     }
   };
-
   const [communityRecipes, setCommunityRecipes] = useState([]);
   const [communityLoading, setCommunityLoading] = useState(false);
   const [shareCustomToCommunity, setShareCustomToCommunity] = useState(false);
@@ -377,6 +378,7 @@ export default function App() {
   });
 
   const theme = THEME_PRESETS.find((t) => t.id === state.themeId) || THEME_PRESETS[0];
+  const defaultServings = Math.max(1, (state.household || []).length);
   const isLight = theme.light;
   const mutedText = isLight ? 'text-slate-500' : 'text-slate-400';
   const borderClass = isLight ? 'border-slate-200' : 'border-white/10';
@@ -595,7 +597,7 @@ export default function App() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 ingredients: recipe.ingredients,
-                servings: recipe.servings || 4,
+                servings: recipe.servings || defaultServings,
               }),
             }
           );
@@ -617,7 +619,7 @@ export default function App() {
           meal_type: recipe.mealType || 'Dinner',
           prep_minutes: Number(recipe.prepMinutes || 15),
           cook_minutes: Number(recipe.cookMinutes || 20),
-          servings: Number(recipe.servings || 4),
+          servings: Number(recipe.servings || defaultServings),
           estimated_cost: Number(recipe.estimatedCost || 0),
           ingredients: recipe.ingredients || [],
           instructions: recipe.instructions || [],
@@ -638,28 +640,6 @@ export default function App() {
     }
   };
 
-  const unshareRecipeFromCommunity = async (recipe) => {
-    if (!supabase || !user || !recipe.communityId) return;
-    try {
-      const { error } = await supabase
-        .from('community_recipes')
-        .delete()
-        .eq('id', recipe.communityId)
-        .eq('author_id', user.id);
-      if (error) throw error;
-      setState((prev) => ({
-        ...prev,
-        recipes: prev.recipes.map((r) =>
-          r.id === recipe.id ? { ...r, communityId: null, sharedToCommunity: false } : r
-        ),
-      }));
-      showToast(`Removed "${recipe.title}" from Community.`);
-      fetchCommunityRecipes();
-    } catch (err) {
-      showToast(err.message || 'Could not remove shared recipe.');
-    }
-  };
-
   const handleCalculateNutrition = async (recipe) => {
     if (!recipe || !Array.isArray(recipe.ingredients) || recipe.ingredients.length === 0) {
       showToast('Add ingredients first to calculate nutrition.');
@@ -674,7 +654,7 @@ export default function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ingredients: recipe.ingredients,
-            servings: recipe.servings || 4,
+            servings: recipe.servings || defaultServings,
           }),
         }
       );
@@ -697,6 +677,28 @@ export default function App() {
     } catch (err) {
       console.error('Nutrition calculation error:', err);
       showToast('Could not calculate nutrition right now.');
+    }
+  };
+
+  const unshareRecipeFromCommunity = async (recipe) => {
+    if (!supabase || !user || !recipe.communityId) return;
+    try {
+      const { error } = await supabase
+        .from('community_recipes')
+        .delete()
+        .eq('id', recipe.communityId)
+        .eq('author_id', user.id);
+      if (error) throw error;
+      setState((prev) => ({
+        ...prev,
+        recipes: prev.recipes.map((r) =>
+          r.id === recipe.id ? { ...r, communityId: null, sharedToCommunity: false } : r
+        ),
+      }));
+      showToast(`Removed "${recipe.title}" from Community.`);
+      fetchCommunityRecipes();
+    } catch (err) {
+      showToast(err.message || 'Could not remove shared recipe.');
     }
   };
 
@@ -799,7 +801,8 @@ export default function App() {
       slots.forEach((slot) => {
         const meal = dayObj.meals[slot];
         if (!meal) return;
-        const factor = Number(meal.servings || 4) / 4;
+        const baseServings = Number(meal.baseServings || meal.servings || defaultServings);
+        const factor = Number(meal.servings || defaultServings) / Math.max(1, baseServings);
         (meal.ingredients || []).forEach((ing) => {
           const key = ing.name.toLowerCase();
           if (!map[key]) {
@@ -851,7 +854,7 @@ export default function App() {
   };
 
   const commitMealToPlan = (dayIdx, slot, recipe, skipBudgetCheck = false) => {
-    const mealCost = getRecipeScaledCost(recipe, recipe.servings || 4);
+    const mealCost = getRecipeScaledCost(recipe, recipe.servings || defaultServings);
     const oldMeal = state.plan[dayIdx].meals[slot];
     const oldCost = oldMeal ? getRecipeScaledCost(oldMeal, oldMeal.servings || 4) : 0;
     const projectedTotal = summary.displayTotal - oldCost + mealCost;
@@ -1041,7 +1044,7 @@ export default function App() {
       mealType: createMealSlot.slot,
       prepMinutes: 10,
       cookMinutes: 15,
-      servings: 4,
+      servings: defaultServings,
       estimatedCost: estCost,
       budgetFriendly: estCost <= 20,
       allergens: [],
@@ -1534,7 +1537,7 @@ export default function App() {
                                         recipe: meal,
                                         dayIdx,
                                         slot,
-                                        servings: meal.servings || 4,
+                                        servings: meal.servings || defaultServings,
                                       })
                                     }
                                     className="text-left flex-1 space-y-0.5"
@@ -1551,9 +1554,9 @@ export default function App() {
                                     </div>
                                     <p className="text-xs font-bold leading-snug">{meal.title}</p>
                                     <p className={`text-[10px] ${mutedText}`}>
-                                      Serves {meal.servings || 4} • Prep {meal.prepMinutes}m • Cook{' '}
+                                      Serves {meal.servings || defaultServings} • Prep {meal.prepMinutes}m • Cook{' '}
                                       {meal.cookMinutes || 0}m • Est. $
-                                      {getRecipeScaledCost(meal, meal.servings || 4).toFixed(2)}
+                                      {getRecipeScaledCost(meal, meal.servings || defaultServings).toFixed(2)}
                                     </p>
                                     {meal.macros && (
                                       <p className="text-[10px] font-semibold text-cyan-400">
@@ -1741,7 +1744,7 @@ export default function App() {
                           <div className="flex items-start justify-between gap-2">
                             <button
                               onClick={() =>
-                                setViewingRecipe({ recipe: r, servings: r.servings || 4 })
+                                setViewingRecipe({ recipe: r, servings: r.servings || defaultServings })
                               }
                               className="text-left flex-1"
                             >
@@ -1799,7 +1802,7 @@ export default function App() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <button
-                        onClick={() => setViewingRecipe({ recipe: r, servings: r.servings || 4 })}
+                        onClick={() => setViewingRecipe({ recipe: r, servings: r.servings || defaultServings })}
                         className="text-left flex-1"
                       >
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -2440,6 +2443,8 @@ export default function App() {
               </div>
             </div>
 
+
+
             <div
               className={`rounded-2xl p-4 border ${borderClass} space-y-2`}
               style={{ backgroundColor: theme.card }}
@@ -2798,7 +2803,7 @@ export default function App() {
                   >
                     <span>{ing.name}</span>
                     <span className={`font-bold ${mutedText}`}>
-                      {formatScaledQty(ing.qty, recipe.servings || 4, servings)} {ing.unit || ''}
+                      {formatScaledQty(ing.qty, recipe.servings || defaultServings, servings)} {ing.unit || ''}
                     </span>
                   </div>
                 ))}
@@ -3043,7 +3048,7 @@ export default function App() {
         </div>
       )}
 
-      {/* NeatFetch Import Modal */}
+      {/* Pinterest Import Modal */}
       {pinModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
