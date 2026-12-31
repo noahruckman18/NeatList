@@ -62,6 +62,11 @@ function parseQuantity(raw: string): number {
   if (mixedMatch) {
     return Number(mixedMatch[1]) + Number(mixedMatch[2]) / Math.max(1, Number(mixedMatch[3]));
   }
+  // Handle smashed mixed fractions from web scrapers like "11/4" -> "1 1/4" (when numerator > denominator and looks like <whole><1-digit>/<2|3|4|8>)
+  const smashedMatch = s.match(/^(\d+)([1-9])\/(2|3|4|8)\b/);
+  if (smashedMatch) {
+    return Number(smashedMatch[1]) + Number(smashedMatch[2]) / Number(smashedMatch[3]);
+  }
   const fracMatch = s.match(/^(\d+)\/(\d+)/);
   if (fracMatch) {
     return Number(fracMatch[1]) / Math.max(1, Number(fracMatch[2]));

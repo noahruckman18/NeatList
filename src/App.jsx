@@ -272,6 +272,12 @@ export default function App() {
     return null;
   }
 
+
+  function formatIngredientDisplay(name) {
+    if (!name) return '';
+    return String(name).replace(/\b(\d+)([1-9])\/(2|3|4|8)\b/g, '$1 $2/$3');
+  }
+
   function cleanWalmartTerm(raw) {
     return (raw || '')
       .toLowerCase()
@@ -1744,7 +1750,7 @@ export default function App() {
                           <div className="flex items-start justify-between gap-2">
                             <button
                               onClick={() =>
-                                setViewingRecipe({ recipe: r, servings: r.servings || defaultServings })
+                                setViewingRecipe({ recipe: r, servings: defaultServings })
                               }
                               className="text-left flex-1"
                             >
@@ -1802,7 +1808,7 @@ export default function App() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <button
-                        onClick={() => setViewingRecipe({ recipe: r, servings: r.servings || defaultServings })}
+                        onClick={() => setViewingRecipe({ recipe: r, servings: defaultServings })}
                         className="text-left flex-1"
                       >
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -2801,7 +2807,7 @@ export default function App() {
                     className={`flex justify-between items-center text-xs px-3 py-2 rounded-xl border ${borderClass}`}
                     style={{ backgroundColor: theme.card }}
                   >
-                    <span>{ing.name}</span>
+                    <span>{formatIngredientDisplay(ing.name)}</span>
                     <span className={`font-bold ${mutedText}`}>
                       {formatScaledQty(ing.qty, recipe.servings || defaultServings, servings)} {ing.unit || ''}
                     </span>
@@ -2883,7 +2889,7 @@ export default function App() {
                     className={`flex justify-between items-center px-2.5 py-1.5 rounded-lg border ${borderClass} text-xs`}
                     style={{ backgroundColor: theme.card }}
                   >
-                    <span>{ing.name}</span>
+                    <span>{formatIngredientDisplay(ing.name)}</span>
                     <button
                       onClick={() => setCustomIngs((prev) => prev.filter((_, idx) => idx !== i))}
                       className="text-rose-400"
