@@ -273,6 +273,64 @@ export default function App() {
   }
 
 
+
+  function scaleIngredientText(name, baseServings, targetServings) {
+    const clean = formatIngredientDisplay(name || '').trim();
+    if (!clean) return '';
+    const base = Math.max(1, Number(baseServings) || 4);
+    const target = Math.max(1, Number(targetServings) || base);
+    const ratio = target / base;
+    if (Math.abs(ratio - 1) < 0.001) return clean;
+
+    const uniMap = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1/3, '⅔': 2/3, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875 };
+    let normalized = clean;
+    for (const [glyph, val] of Object.entries(uniMap)) {
+      if (normalized.startsWith(glyph)) {
+        normalized = `${val}${normalized.slice(glyph.length)}`;
+        break;
+      }
+      normalized = normalized.replace(new RegExp(`^(\\d+)\\s*${glyph}`), (_, w) => `${Number(w) + val}`);
+    }
+
+    const fmtNum = (n) => {
+      if (Number.isInteger(n)) return String(n);
+      const rounded = Math.round(n * 100) / 100;
+      const fracMap = [
+        [0.25, '1/4'],
+        [0.33, '1/3'],
+        [0.5, '1/2'],
+        [0.67, '2/3'],
+        [0.75, '3/4'],
+      ];
+      const whole = Math.floor(rounded);
+      const rem = rounded - whole;
+      for (const [fv, fs] of fracMap) {
+        if (Math.abs(rem - fv) < 0.04) {
+          return whole > 0 ? `${whole} ${fs}` : fs;
+        }
+      }
+      return String(rounded).replace(/\.0+$/, '');
+    };
+
+    // Match leading mixed number "1 1/4", fraction "1/2", or decimal/integer "2"
+    const mMixed = normalized.match(/^(\d+)\s+(\d+)\/(\d+)\b(.*)$/);
+    if (mMixed) {
+      const qty = Number(mMixed[1]) + Number(mMixed[2]) / Math.max(1, Number(mMixed[3]));
+      return `${fmtNum(qty * ratio)}${mMixed[4]}`;
+    }
+    const mFrac = normalized.match(/^(\d+)\/(\d+)\b(.*)$/);
+    if (mFrac) {
+      const qty = Number(mFrac[1]) / Math.max(1, Number(mFrac[2]));
+      return `${fmtNum(qty * ratio)}${mFrac[3]}`;
+    }
+    const mDec = normalized.match(/^(\d+(?:\.\d+)?)\b(.*)$/);
+    if (mDec) {
+      const qty = Number(mDec[1]);
+      return `${fmtNum(qty * ratio)}${mDec[2]}`;
+    }
+    return clean;
+  }
+
   function formatIngredientDisplay(name) {
     if (!name) return '';
     return String(name).replace(/\b(\d+)([1-9])\/(2|3|4|8)\b/g, '$1 $2/$3');
@@ -1092,6 +1150,7 @@ export default function App() {
       ...parsePinterestRecipe(pinForm),
       description: (pinForm.description || '').trim(),
       sourceUrl: (pinForm.pinUrl || '').trim(),
+      baseServings: Number(pinForm.servings) || 4,
     };
     setState((prev) => ({ ...prev, recipes: [newRecipe, ...prev.recipes] }));
     if (sharePinToCommunity) {
@@ -2707,7 +2766,12 @@ export default function App() {
                 style={{ backgroundColor: theme.card }}
               >
                 <div>
-                  <p className="text-xs font-bold">Servings Calculator</p>
+                  <p className="text-xs font-bold">
+                    Servings Calculator{' '}
+                    <span className={`font-normal ${mutedText}`}>
+                      (Original: {recipe.baseServings || recipe.servings || 4})
+                    </span>
+                  </p>
                   <p className={`text-[10px] ${mutedText}`}>
                     Est. ${scaledCost.toFixed(2)} (${(scaledCost / Math.max(1, servings)).toFixed(2)}/person)
                   </p>
@@ -2804,12 +2868,15 @@ export default function App() {
                 {(recipe.ingredients || []).map((ing, i) => (
                   <div
                     key={i}
-                    className={`flex justify-between items-center text-xs px-3 py-2 rounded-xl border ${borderClass}`}
+                    className={`flex items-center text-xs px-3 py-2 rounded-xl border ${borderClass}`}
                     style={{ backgroundColor: theme.card }}
                   >
-                    <span>{formatIngredientDisplay(ing.name)}</span>
-                    <span className={`font-bold ${mutedText}`}>
-                      {formatScaledQty(ing.qty, recipe.servings || defaultServings, servings)} {ing.unit || ''}
+                    <span>
+                      {scaleIngredientText(
+                        ing.name,
+                        recipe.baseServings || recipe.servings || 4,
+                        servings
+                      )}
                     </span>
                   </div>
                 ))}
