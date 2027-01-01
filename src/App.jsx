@@ -511,33 +511,33 @@ export default function App() {
   const TOUR_STEPS = [
     {
       tab: 'plan',
-      title: '1/6 • Weekly Meal Plan',
-      body: 'Here is your weekly meal grid. You can lock days, auto-fill dinners to match your budget, or mark any slot as Leftovers or Fend for Yourself.',
+      navId: 'plan',
+      title: '1/5 • Weekly Meal Plan',
+      body: 'Here is your weekly meal grid. Lock days, auto-fill dinners to match your budget, or mark any slot as Leftovers or Fend for Yourself.',
     },
     {
-      tab: 'recipes',
-      title: '2/6 • Recipe Book & NeatFetch',
-      body: 'Save all your recipes here. Tap NeatFetch to paste any recipe URL—it pulls ingredients, converts grams to US units, and files them into your chosen folder.',
-    },
-    {
-      tab: 'community',
-      title: '3/6 • Community Recipes',
-      body: 'Browse meals shared by other NeatList users. You can opt-in to share any recipe from My Book, push updates anytime, or remove it cleanly.',
+      tab: 'book',
+      navId: 'book',
+      title: '2/5 • Recipes & Community',
+      body: 'Save your recipes into custom folders, import from any recipe URL with NeatFetch, or switch to the Community tab to browse shared meals.',
     },
     {
       tab: 'cart',
-      title: '4/6 • Smart Grocery Cart',
-      body: 'Your cart automatically combines and scales ingredients for all planned meals based on your household size, then lets you push items to Kroger or Walmart.',
+      navId: 'cart',
+      title: '3/5 • Smart Grocery Cart',
+      body: 'Your cart automatically combines and scales ingredients for all planned meals based on your household size, ready for pickup or shopping.',
     },
     {
       tab: 'family',
-      title: '5/6 • Family & Default Servings',
-      body: 'Add household members, allergies, and dislikes here. NeatList automatically defaults new recipe servings to your family size.',
+      navId: 'family',
+      title: '4/5 • Family & Default Servings',
+      body: 'Add household members, allergies, and dislikes here. NeatList automatically defaults recipe servings to your family size.',
     },
     {
       tab: 'settings',
-      title: '6/6 • Settings & Walkthrough',
-      body: 'Customize themes, sync your Supabase account, or tap "Replay Walkthrough" anytime you want a refresher.',
+      navId: 'settings',
+      title: '5/5 • Settings & Walkthrough',
+      body: 'Customize your theme, manage your account sync, or tap "Replay Tour" anytime you want a refresher.',
     },
   ];
 
@@ -643,7 +643,7 @@ export default function App() {
         await supabase.from('user_workspaces').upsert(
           {
             user_id: user.id,
-            data: state,
+            data: { ...state, userEmail: user.email || '', userName: state.household?.[0]?.name || '' },
             updated_at: new Date().toISOString(),
           },
           { onConflict: 'user_id' }
@@ -668,7 +668,7 @@ export default function App() {
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     if (!supabase) {
-      setAuthError('Supabase client is not configured.');
+      setAuthError('Cloud sync is not configured.');
       return;
     }
     setAuthError('');
@@ -701,7 +701,7 @@ export default function App() {
   };
 
   const handleWelcomeAuth = async ({ mode, email, password }) => {
-    if (!supabase) throw new Error('Supabase client is not configured.');
+    if (!supabase) throw new Error('Cloud sync is not configured.');
     if (mode === 'signup') {
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -933,7 +933,7 @@ export default function App() {
     try {
       const { error } = await supabase
         .from('user_workspaces')
-        .update({ data: state, updated_at: new Date().toISOString() })
+        .update({ data: { ...state, userEmail: user.email || '', userName: state.household?.[0]?.name || '' }, updated_at: new Date().toISOString() })
         .eq('user_id', impersonatingUser.user_id);
       if (error) throw error;
       showToast(`Saved changes for ${impersonatingUser.label}!`);
@@ -949,6 +949,23 @@ export default function App() {
     setImpersonatingUser(null);
     setTab('settings');
     showToast('Returned to your own workspace.');
+  };
+
+  const deleteCommunityRecipeDirectly = async (recipe) => {
+    if (!supabase || !user) return;
+    try {
+      let query = supabase.from('community_recipes').delete().eq('id', recipe.id || recipe.communityId);
+      if (!(isAdminAccount && adminMode)) {
+        query = query.eq('author_id', user.id);
+      }
+      const { error } = await query;
+      if (error) throw error;
+      setCommunityRecipes((prev) => prev.filter((r) => r.id !== (recipe.id || recipe.communityId)));
+      showToast(`Deleted "${recipe.title}" from Community.`);
+      fetchCommunityRecipes();
+    } catch (err) {
+      showToast(err.message || 'Could not delete community recipe.');
+    }
   };
 
   const startSpotlightTour = () => {
@@ -2753,7 +2770,7 @@ export default function App() {
                       <p className={`text-[10px] ${mutedText}`}>
                         {adminLoading
                           ? 'Fetching user workspaces…'
-                          : 'No workspaces loaded yet. Make sure you ran the is_admin() SQL policies in Supabase, then tap Refresh.'}
+                          : 'No workspaces loaded yet. No workspaces loaded yet. Tap Refresh to try again.'}
                       </p>
                     ) : (
                       <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
@@ -2764,10 +2781,13 @@ export default function App() {
                             style={{ backgroundColor: theme.surface }}
                           >
                             <div className="min-w-0">
-                              <p className="font-mono font-bold truncate">
+                              <p className="font-bold truncate">
                                 {row.user_id === ADMIN_USER_ID
                                   ? 'You (noahtboa@gmail.com)'
-                                  : row.user_id}
+                                  : row.data?.userEmail ||
+                                    row.data?.userName ||
+                                    row.data?.household?.[0]?.name ||
+                                    `User (${row.user_id.slice(0, 8)}…)`}
                               </p>
                               <p className={`text-[9px] ${mutedText}`}>
                                 Updated: {row.updated_at ? new Date(row.updated_at).toLocaleString() : '—'}
@@ -2794,7 +2814,7 @@ export default function App() {
               className={`rounded-2xl p-4 border ${borderClass} space-y-2.5`}
               style={{ backgroundColor: theme.card }}
             >
-              <p className="text-xs font-bold">Account &amp; Cloud Sync (Supabase)</p>
+              <p className="text-xs font-bold">Account &amp; Cloud Sync</p>
               {user ? (
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -3960,7 +3980,7 @@ export default function App() {
 
       {/* Bottom Navigation */}
       <nav
-        className={`fixed bottom-0 inset-x-0 border-t backdrop-blur-xl flex justify-around py-2.5 z-30 ${borderClass}`}
+        className={`fixed bottom-0 inset-x-0 border-t backdrop-blur-xl flex justify-around py-2.5 ${tourStep !== null ? 'z-[60]' : 'z-30'} ${borderClass}`}
         style={{ backgroundColor: isLight ? 'rgba(255,255,255,0.95)' : 'rgba(15,27,45,0.95)' }}
       >
         {[
@@ -3973,7 +3993,11 @@ export default function App() {
           <button
             key={id}
             onClick={() => setTab(id)}
-            className="flex flex-col items-center gap-0.5 text-[10px] font-bold"
+            className={`flex flex-col items-center gap-0.5 text-[10px] font-bold rounded-xl px-3 py-1 transition-all ${
+              tourStep !== null && TOUR_STEPS[tourStep]?.navId === id
+                ? 'ring-2 ring-cyan-400 bg-cyan-500/20 scale-110 shadow-lg'
+                : ''
+            }`}
             style={{ color: tab === id ? theme.accent : isLight ? '#64748B' : '#94A3B8' }}
           >
             <Icon className="w-5 h-5" />
