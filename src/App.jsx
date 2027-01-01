@@ -587,6 +587,22 @@ export default function App() {
     setTimeout(() => setToast(''), 2800);
   };
 
+  // Global Escape key handler to close any open modal
+  useEffect(() => {
+    const handleEsc = (e) => {
+      if (e.key !== 'Escape') return;
+      if (editingCommunityRecipe) setEditingCommunityRecipe(null);
+      else if (viewingRecipe) setViewingRecipe(null);
+      else if (pinModalOpen) setPinModalOpen(false);
+      else if (createMealSlot) setCreateMealSlot(null);
+      else if (memberModalOpen) setMemberModalOpen(false);
+      else if (authModalOpen) setAuthModalOpen(false);
+      else if (tourStep !== null) setTourStep(null);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [editingCommunityRecipe, viewingRecipe, pinModalOpen, createMealSlot, memberModalOpen, authModalOpen, tourStep]);
+
   // Load Supabase Auth session on mount
   useEffect(() => {
     if (!supabase) {
@@ -3069,7 +3085,7 @@ export default function App() {
 
       {/* Supabase Auth Modal */}
       {authModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div onClick={(e) => { if (e.target === e.currentTarget) setAuthModalOpen(false); }} className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleAuthSubmit}
             className={`w-full max-w-sm rounded-2xl p-5 border ${borderClass} space-y-3`}
@@ -3457,7 +3473,7 @@ export default function App() {
 
       {/* Create Custom Meal Modal */}
       {createMealSlot && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div onClick={(e) => { if (e.target === e.currentTarget) setCreateMealSlot(null); }} className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div
             className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-4 border ${borderClass} space-y-3`}
             style={{ backgroundColor: theme.surface }}
@@ -3569,7 +3585,7 @@ export default function App() {
 
       {/* Family Member Add/Edit Modal with Oval Tag Inputs */}
       {memberModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div onClick={(e) => { if (e.target === e.currentTarget) setMemberModalOpen(false); }} className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={saveMember}
             className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-4 border ${borderClass} space-y-3`}
@@ -3666,7 +3682,7 @@ export default function App() {
 
       {/* Pinterest Import Modal */}
       {pinModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div onClick={(e) => { if (e.target === e.currentTarget) setPinModalOpen(false); }} className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleImportPinterest}
             className={`w-full max-w-md rounded-2xl p-4 border ${borderClass} space-y-3`}
@@ -3788,7 +3804,7 @@ export default function App() {
 
       {/* Edit Community Recipe Modal (Author Only — updates in place without duplicates) */}
       {editingCommunityRecipe && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div onClick={(e) => { if (e.target === e.currentTarget) setEditingCommunityRecipe(null); }} className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={updateCommunityRecipe}
             className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-4 border ${borderClass} space-y-3`}

@@ -48,6 +48,26 @@ export const THEME_PRESETS = [
     accent: '#B07D62',
     accentText: '#FFFFFF',
     light: true,
+  },,
+  {
+    id: 'midnight-mint',
+    name: 'Midnight Mint (Dark)',
+    bg: '#0E1714',
+    surface: '#16241F',
+    card: '#1D2F29',
+    accent: '#58B696',
+    accentText: '#071410',
+    light: false,
+  },
+  {
+    id: 'charcoal-sage',
+    name: 'Charcoal Sage (Dark)',
+    bg: '#121212',
+    surface: '#1B1B1B',
+    card: '#242424',
+    accent: '#8FA891',
+    accentText: '#111512',
+    light: false,
   },
 ];
 

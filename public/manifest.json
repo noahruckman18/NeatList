@@ -1,0 +1,25 @@
+{
+  "name": "NeatList | Family Meal Planner",
+  "short_name": "NeatList",
+  "description": "Smart family meal planning, recipe book, USDA nutrition, and grocery cart syncing.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7FBF8",
+  "theme_color": "#4F9E84",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
