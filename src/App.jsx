@@ -142,6 +142,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [showWelcome, setShowWelcome] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -1878,83 +1879,106 @@ export default function App() {
     >
       {/* Top Header */}
       <header
-        className={`sticky top-0 z-20 px-4 pt-3.5 pb-3 border-b backdrop-blur-xl ${borderClass}`}
+        className={`sticky top-0 z-20 px-4 py-3 border-b backdrop-blur-xl ${borderClass}`}
         style={{ backgroundColor: isLight ? 'rgba(255,255,255,0.92)' : 'rgba(15,27,45,0.9)' }}
       >
-        <div className="max-w-lg mx-auto space-y-2.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+        <div className="max-w-lg mx-auto">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <div
-                className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-sm shadow-lg"
+                className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-sm shadow-lg shrink-0"
                 style={{ backgroundColor: theme.accent, color: theme.accentText }}
               >
                 N
               </div>
-              <div>
-                <h1 className="text-base font-extrabold tracking-tight leading-none">NeatList</h1>
-                <p className={`text-[11px] mt-0.5 ${mutedText}`}>
-                  {plannedMealsCount} meal{plannedMealsCount !== 1 ? 's' : ''} •{' '}
-                  {user ? 'Cloud Sync On' : 'Local Mode'}
-                </p>
-              </div>
+              <h1 className="text-base font-extrabold tracking-tight leading-none truncate">
+                NeatList
+              </h1>
             </div>
-            <div className="flex items-center gap-1.5">
-              {user ? (
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Account pill with user's display name or "Guest" */}
+              <div className="relative">
                 <button
-                  onClick={() => setTab('settings')}
-                  className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                  type="button"
+                  onClick={() => setAccountMenuOpen((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 rounded-full border ${
+                    user
+                      ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/40'
+                      : `${borderClass} ${mutedText}`
+                  }`}
                 >
-                  <UserCheck className="w-3 h-3" /> Account
+                  <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span className="max-w-[110px] truncate">
+                    {user
+                      ? user.user_metadata?.display_name ||
+                        user.user_metadata?.full_name ||
+                        user.user_metadata?.name ||
+                        (user.email ? user.email.split('@')[0] : 'Account')
+                      : 'Guest'}
+                  </span>
                 </button>
-              ) : (
+
+                {accountMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setAccountMenuOpen(false)}
+                    />
+                    <div
+                      className={`absolute right-0 mt-1.5 w-44 rounded-xl border ${borderClass} shadow-xl p-1.5 z-40 space-y-1`}
+                      style={{ backgroundColor: theme.surface }}
+                    >
+                      {user ? (
+                        <>
+                          <div className={`px-2.5 py-1 text-[10px] truncate ${mutedText}`}>
+                            {user.email || 'Signed in'}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAccountMenuOpen(false);
+                              handleLogout();
+                            }}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-500 hover:bg-rose-500/10"
+                          >
+                            Sign Out
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            setAuthMode('login');
+                            setAuthError('');
+                            setAuthModalOpen(true);
+                          }}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold hover:bg-slate-500/10"
+                        >
+                          Sign In
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* SNAP toggle — shown only on Plan and Cart tabs */}
+              {(tab === 'plan' || tab === 'cart') && (
                 <button
-                  onClick={() => {
-                    setAuthMode('login');
-                    setAuthError('');
-                    setAuthModalOpen(true);
+                  type="button"
+                  onClick={() => setState((p) => ({ ...p, snapOnly: !p.snapOnly }))}
+                  className="text-[10px] font-bold px-2.5 py-1.5 rounded-full border shrink-0"
+                  style={{
+                    backgroundColor: state.snapOnly ? theme.accent : 'transparent',
+                    color: state.snapOnly ? theme.accentText : theme.accent,
+                    borderColor: theme.accent,
                   }}
-                  className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1.5 rounded-full border ${borderClass}`}
                 >
-                  Log In
+                  {state.snapOnly ? 'SNAP' : 'ALL'}
                 </button>
               )}
-
-              <button
-                onClick={() => setState((p) => ({ ...p, snapOnly: !p.snapOnly }))}
-                className="text-[10px] font-bold px-2.5 py-1.5 rounded-full border"
-                style={{
-                  backgroundColor: state.snapOnly ? theme.accent : 'transparent',
-                  color: state.snapOnly ? theme.accentText : theme.accent,
-                  borderColor: theme.accent,
-                }}
-              >
-                {state.snapOnly ? 'SNAP' : 'ALL'}
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex justify-between text-[11px] font-semibold">
-              <span>
-                Est. {state.snapOnly ? 'SNAP Total' : 'Total'}:{' '}
-                <strong style={{ color: isOverBudget ? '#FB7185' : theme.accent }}>
-                  ${summary.displayTotal.toFixed(2)}
-                </strong>
-              </span>
-              <span className={isOverBudget ? 'text-rose-400' : mutedText}>
-                Budget: ${state.weeklyBudget} ({budgetPct}%)
-              </span>
-            </div>
-            <div className="h-2 rounded-full bg-black/25 overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{
-                  width: `${budgetPct}%`,
-                  background: isOverBudget
-                    ? 'linear-gradient(90deg,#f43f5e,#fb7185)'
-                    : `linear-gradient(90deg,${theme.accent},#38bdf8)`,
-                }}
-              />
             </div>
           </div>
         </div>
@@ -3193,7 +3217,12 @@ export default function App() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-extrabold">Walmart Pickup</h3>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-extrabold">Walmart Pickup</h3>
+                    <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/40">
+                      Demo Mode — Still in progress
+                    </span>
+                  </div>
                   <p className={`text-[11px] ${mutedText}`}>
                     Enable smart Walmart search links and clean copyable grocery lists.
                   </p>
@@ -3918,10 +3947,10 @@ export default function App() {
             <div className="flex gap-2">
               <input
                 type="url"
-                placeholder="Paste recipe URL..."
+                placeholder="Paste any recipe URL (blog, Pinterest, TikTok, etc.)..."
                 value={pinForm.pinUrl}
                 onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
-                className={`flex-1 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                className={`flex-1 min-w-0 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
               />
               <button
                 type="button"
