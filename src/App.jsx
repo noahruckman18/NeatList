@@ -3918,7 +3918,7 @@ export default function App() {
             <div className="flex gap-2">
               <input
                 type="url"
-                placeholder="Paste any recipe URL (blog, Pinterest, TikTok, etc.)..."
+                placeholder="Paste recipe URL..."
                 value={pinForm.pinUrl}
                 onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
                 className={`flex-1 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
