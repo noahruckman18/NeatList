@@ -146,6 +146,48 @@ export default function App() {
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
   const [authEmail, setAuthEmail] = useState('');
   const [authFirstName, setAuthFirstName] = useState('');
+  const [profileFirstName, setProfileFirstName] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setProfileFirstName(
+        user.user_metadata?.first_name ||
+          user.user_metadata?.display_name ||
+          user.user_metadata?.full_name ||
+          user.user_metadata?.name ||
+          ''
+      );
+    } else {
+      setProfileFirstName('');
+    }
+  }, [user]);
+
+  const handleSaveProfileName = async (e) => {
+    e.preventDefault();
+    const trimmed = profileFirstName.trim();
+    if (!trimmed) {
+      showToast('Please enter a first name.');
+      return;
+    }
+    if (!supabase || !user) {
+      showToast('Sign in to save your name.');
+      return;
+    }
+    setProfileSaving(true);
+    try {
+      const { data, error } = await supabase.auth.updateUser({
+        data: { first_name: trimmed, display_name: trimmed },
+      });
+      if (error) throw error;
+      if (data?.user) setUser(data.user);
+      showToast(`Saved! Hello, ${trimmed}.`);
+    } catch (err) {
+      showToast(err.message || 'Could not update name.');
+    } finally {
+      setProfileSaving(false);
+    }
+  };
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
@@ -2957,6 +2999,39 @@ export default function App() {
         {/* SETTINGS TAB */}
         {tab === 'settings' && (
           <div className="space-y-4">
+            {/* User Display Name Card */}
+            {user && (
+              <form
+                onSubmit={handleSaveProfileName}
+                className={`rounded-2xl p-4 border ${borderClass} space-y-2.5`}
+                style={{ backgroundColor: theme.card }}
+              >
+                <div>
+                  <p className="text-xs font-bold">Your First Name</p>
+                  <p className={`text-[10px] ${mutedText}`}>
+                    Shown in the top header bar instead of your email address.
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={profileFirstName}
+                    onChange={(e) => setProfileFirstName(e.target.value)}
+                    placeholder="Enter your first name..."
+                    className={`flex-1 min-w-0 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                  />
+                  <button
+                    type="submit"
+                    disabled={profileSaving}
+                    className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-extrabold disabled:opacity-60"
+                    style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                  >
+                    {profileSaving ? 'Saving...' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            )}
+
             {/* Guided Spotlight Walkthrough Card */}
             <div
               className={`rounded-2xl p-4 border ${borderClass} flex items-center justify-between gap-3`}
