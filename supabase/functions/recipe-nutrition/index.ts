@@ -161,11 +161,23 @@ serve(async (req) => {
         const scale = effectiveGrams / 100;
 
         try {
-          const url = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&dataType=${encodeURIComponent('Foundation,SR Legacy')}&pageSize=3&api_key=${encodeURIComponent(USDA_API_KEY)}`;
-          const res = await fetch(url);
-          if (!res.ok) return;
-          const data = await res.json();
-          const food = data?.foods?.[0];
+          let food = null;
+          // 1) Try generic reference foods first (Foundation, SR Legacy)
+          const urlGeneric = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&dataType=${encodeURIComponent('Foundation,SR Legacy')}&pageSize=3&api_key=${encodeURIComponent(USDA_API_KEY)}`;
+          const resGeneric = await fetch(urlGeneric);
+          if (resGeneric.ok) {
+            const dataGeneric = await resGeneric.json();
+            food = dataGeneric?.foods?.[0] || null;
+          }
+          // 2) Fallback: retry without dataType filter if no generic match was found
+          if (!food) {
+            const urlAny = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&pageSize=3&api_key=${encodeURIComponent(USDA_API_KEY)}`;
+            const resAny = await fetch(urlAny);
+            if (resAny.ok) {
+              const dataAny = await resAny.json();
+              food = dataAny?.foods?.[0] || null;
+            }
+          }
           if (!food || !Array.isArray(food.foodNutrients)) return;
 
           matched++;

@@ -305,7 +305,7 @@ export default function App() {
       const rem = rounded - whole;
       for (const [fv, fs] of fracMap) {
         if (Math.abs(rem - fv) < 0.05) {
-          return whole > 0 ? `${whole} ${fs}` : fs;
+          return whole > 0 ? `${whole}\u00A0${fs}` : fs;
         }
       }
       return String(Math.round(rounded * 10) / 10).replace(/\.0+$/, '');
@@ -422,7 +422,7 @@ export default function App() {
 
   function formatIngredientDisplay(name) {
     if (!name) return '';
-    const cleaned = String(name).replace(/\b(\d+)([1-9])\/(2|3|4|8)\b/g, '$1 $2/$3');
+    const cleaned = String(name).replace(/\b(\d+)([1-9])\/(2|3|4|8)\b/g, '$1\u00A0$2/$3');
     return convertGramsToUS(cleaned);
   }
 
@@ -498,6 +498,7 @@ export default function App() {
   const [customRecipeName, setCustomRecipeName] = useState('');
 
   const [viewingRecipe, setViewingRecipe] = useState(null);
+  const [editingCommunityRecipe, setEditingCommunityRecipe] = useState(null);
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [walkthroughStep, setWalkthroughStep] = useState(0);
@@ -792,6 +793,75 @@ export default function App() {
     } catch (err) {
       showToast(err.message || 'Could not share recipe.');
       return null;
+    }
+  };
+
+  const updateCommunityRecipe = async (e) => {
+    e.preventDefault();
+    if (!supabase || !user || !editingCommunityRecipe) return;
+    try {
+      const targetId = editingCommunityRecipe.communityId || editingCommunityRecipe.id;
+      const updatedIngredients = (editingCommunityRecipe.rawIngredients || '')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((name) => ({ name, qty: 1, unit: '', price: 0, storeBrandPrice: 0, aisle: 'Pantry', snapEligible: true }));
+      const updatedInstructions = (editingCommunityRecipe.instructionsText || '')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const updatedServings = Math.max(1, Number(editingCommunityRecipe.servings) || 4);
+
+      const payload = {
+        title: (editingCommunityRecipe.title || '').trim(),
+        meal_type: editingCommunityRecipe.mealType || 'Dinner',
+        prep_minutes: Number(editingCommunityRecipe.prepMinutes || 15),
+        cook_minutes: Number(editingCommunityRecipe.cookMinutes || 20),
+        servings: updatedServings,
+        ingredients: updatedIngredients,
+        instructions: updatedInstructions,
+        source_url: (editingCommunityRecipe.sourceUrl || '').trim(),
+      };
+
+      const { error } = await supabase
+        .from('community_recipes')
+        .update(payload)
+        .eq('id', targetId)
+        .eq('author_id', user.id);
+      if (error) throw error;
+
+      const merged = {
+        ...editingCommunityRecipe,
+        title: payload.title,
+        mealType: payload.meal_type,
+        prepMinutes: payload.prep_minutes,
+        cookMinutes: payload.cook_minutes,
+        servings: payload.servings,
+        baseServings: payload.servings,
+        ingredients: payload.ingredients,
+        instructions: payload.instructions,
+        sourceUrl: payload.source_url,
+      };
+
+      setCommunityRecipes((prev) =>
+        prev.map((r) => (r.id === targetId || r.communityId === targetId ? { ...r, ...merged } : r))
+      );
+      setState((prev) => ({
+        ...prev,
+        recipes: prev.recipes.map((r) =>
+          r.communityId === targetId || r.id === editingCommunityRecipe.id ? { ...r, ...merged } : r
+        ),
+      }));
+      setViewingRecipe((v) =>
+        v && (v.recipe.communityId === targetId || v.recipe.id === targetId)
+          ? { ...v, recipe: { ...v.recipe, ...merged }, servings: payload.servings }
+          : v
+      );
+      setEditingCommunityRecipe(null);
+      showToast(`Updated "${payload.title}" for the entire Community!`);
+      fetchCommunityRecipes();
+    } catch (err) {
+      showToast(err.message || 'Could not update community recipe.');
     }
   };
 
@@ -2845,9 +2915,30 @@ export default function App() {
                     </a>
                   )}
                 </div>
-                <button onClick={() => setViewingRecipe(null)} className="p-1">
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  {user && recipe.isCommunity && recipe.authorId === user.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCommunityRecipe({
+                          ...recipe,
+                          rawIngredients: (recipe.ingredients || [])
+                            .map((i) => (typeof i === 'string' ? i : i.name || ''))
+                            .join('\n'),
+                          instructionsText: (recipe.instructions || []).join('\n'),
+                        });
+                        setViewingRecipe(null);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/15"
+                      title="Update this recipe for the entire Community"
+                    >
+                      <Edit3 className="w-3 h-3" /> Edit
+                    </button>
+                  )}
+                  <button onClick={() => setViewingRecipe(null)} className="p-1">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               {conflicts.allergies.length > 0 && (
@@ -3335,6 +3426,111 @@ export default function App() {
               style={{ backgroundColor: theme.accent, color: theme.accentText }}
             >
               Save to Recipe Book &amp; Plan
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Community Recipe Modal (Author Only — updates in place without duplicates) */}
+      {editingCommunityRecipe && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={updateCommunityRecipe}
+            className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-4 border ${borderClass} space-y-3`}
+            style={{ backgroundColor: theme.surface }}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-extrabold text-sm">Update Community Recipe</h2>
+                <p className={`text-[10px] ${mutedText}`}>
+                  Changes update the existing shared recipe for everyone (no duplicate entry).
+                </p>
+              </div>
+              <button type="button" onClick={() => setEditingCommunityRecipe(null)}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              required
+              placeholder="Recipe Title"
+              value={editingCommunityRecipe.title}
+              onChange={(e) =>
+                setEditingCommunityRecipe((p) => ({ ...p, title: e.target.value }))
+              }
+              className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+            />
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className={`block text-[10px] font-bold mb-1 ${mutedText}`}>Servings</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={editingCommunityRecipe.servings || 4}
+                  onChange={(e) =>
+                    setEditingCommunityRecipe((p) => ({ ...p, servings: Number(e.target.value) || 4 }))
+                  }
+                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                />
+              </div>
+              <div>
+                <label className={`block text-[10px] font-bold mb-1 ${mutedText}`}>Prep (m)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editingCommunityRecipe.prepMinutes ?? 15}
+                  onChange={(e) =>
+                    setEditingCommunityRecipe((p) => ({ ...p, prepMinutes: Number(e.target.value) || 0 }))
+                  }
+                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                />
+              </div>
+              <div>
+                <label className={`block text-[10px] font-bold mb-1 ${mutedText}`}>Cook (m)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editingCommunityRecipe.cookMinutes ?? 20}
+                  onChange={(e) =>
+                    setEditingCommunityRecipe((p) => ({ ...p, cookMinutes: Number(e.target.value) || 0 }))
+                  }
+                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                />
+              </div>
+            </div>
+            <input
+              type="url"
+              placeholder="Source URL (optional)"
+              value={editingCommunityRecipe.sourceUrl || ''}
+              onChange={(e) =>
+                setEditingCommunityRecipe((p) => ({ ...p, sourceUrl: e.target.value }))
+              }
+              className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+            />
+            <textarea
+              rows={4}
+              required
+              placeholder="Ingredients (one per line)"
+              value={editingCommunityRecipe.rawIngredients || ''}
+              onChange={(e) =>
+                setEditingCommunityRecipe((p) => ({ ...p, rawIngredients: e.target.value }))
+              }
+              className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+            />
+            <textarea
+              rows={3}
+              placeholder="Instructions (one step per line)"
+              value={editingCommunityRecipe.instructionsText || ''}
+              onChange={(e) =>
+                setEditingCommunityRecipe((p) => ({ ...p, instructionsText: e.target.value }))
+              }
+              className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+            />
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl text-xs font-extrabold"
+              style={{ backgroundColor: theme.accent, color: theme.accentText }}
+            >
+              Save Changes for Community
             </button>
           </form>
         </div>
