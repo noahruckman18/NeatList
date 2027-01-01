@@ -627,13 +627,17 @@ export default function App() {
 
     // 5. Fallback line-by-line parser if no "For the X, you'll need" blocks were found
     let title = '';
+    let missingExplicitSteps = false;
     if (sectionTitles.length > 0) {
       if (sectionTitles.length === 1) title = sectionTitles[0];
       else if (sectionTitles.length === 2) title = `${sectionTitles[0]} & ${sectionTitles[1]}`;
       else title = `${sectionTitles.slice(0, 2).join(', ')} & ${sectionTitles[2]}`;
-      if (steps.length === 0) {
-        steps.push(
-          `Prepare each component separately (${sectionTitles.join(', ')}), then combine and serve.`
+      const hasOnlyTips =
+        steps.length > 0 && steps.every((s) => /tip:/i.test(s));
+      if (steps.length === 0 || hasOnlyTips) {
+        missingExplicitSteps = true;
+        steps.unshift(
+          `Prepare and cook each component (${sectionTitles.join(', ')}), then combine and serve.`
         );
       }
     } else {
@@ -672,11 +676,14 @@ export default function App() {
     }));
 
     setCaptionMode(false);
-    setImportWarning(
-      detectedServings
-        ? ''
-        : 'No serving count was detected in the caption — defaulted to 4 servings. Please adjust if needed.'
-    );
+    const warnings = [];
+    if (!detectedServings) {
+      warnings.push('No serving count was detected — defaulted to 4 servings. Please adjust if needed.');
+    }
+    if (missingExplicitSteps) {
+      warnings.push('No step-by-step instructions were found in the caption — you can add your own below or check the original video.');
+    }
+    setImportWarning(warnings.join(' '));
     setRawCaptionText('');
     showToast(
       `Parsed ${ings.length} ingredients${parsedMacros ? ' + macros' : ''}${
