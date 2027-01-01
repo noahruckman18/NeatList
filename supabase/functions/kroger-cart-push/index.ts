@@ -92,7 +92,17 @@ serve(async (req) => {
   }
 
   try {
-    const { accessToken, storeId, items } = await req.json();
+    let body: any = {};
+    try {
+      const rawText = await req.text();
+      body = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      return new Response(
+        JSON.stringify({ error: 'Invalid JSON payload' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    const { accessToken, storeId, items } = body;
     if (!accessToken || !storeId || !Array.isArray(items) || items.length === 0) {
       return new Response(
         JSON.stringify({ error: 'Missing accessToken, storeId, or items' }),
