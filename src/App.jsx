@@ -3013,36 +3013,6 @@ export default function App() {
               className={`rounded-2xl p-4 border ${borderClass} space-y-2`}
               style={{ backgroundColor: theme.card }}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-extrabold">App Walkthrough</h3>
-                  <p className={`text-[11px] ${mutedText}`}>
-                    Replay the quick guided tour explaining each screen and feature in NeatList.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      localStorage.removeItem('neatlist_walkthrough_done');
-                    } catch {}
-                    setWalkthroughStep(0);
-                    setWalkthroughOpen(true);
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold shrink-0"
-                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
-                >
-                  Replay Walkthrough
-                </button>
-              </div>
-            </div>
-
-
-
-            <div
-              className={`rounded-2xl p-4 border ${borderClass} space-y-2`}
-              style={{ backgroundColor: theme.card }}
-            >
               <label className="text-xs font-bold flex items-center gap-1.5">
                 <DollarSign className="w-4 h-4" style={{ color: theme.accent }} /> Weekly Grocery
                 Budget Cap ($)
@@ -3278,23 +3248,36 @@ export default function App() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   {user && recipe.isCommunity && (recipe.authorId === user.id || (isAdminAccount && adminMode)) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingCommunityRecipe({
-                          ...recipe,
-                          rawIngredients: (recipe.ingredients || [])
-                            .map((i) => (typeof i === 'string' ? i : i.name || ''))
-                            .join('\n'),
-                          instructionsText: (recipe.instructions || []).join('\n'),
-                        });
-                        setViewingRecipe(null);
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/15"
-                      title="Update this recipe for the entire Community"
-                    >
-                      <Edit3 className="w-3 h-3" /> Edit
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCommunityRecipe({
+                            ...recipe,
+                            rawIngredients: (recipe.ingredients || [])
+                              .map((i) => (typeof i === 'string' ? i : i.name || ''))
+                              .join('\n'),
+                            instructionsText: (recipe.instructions || []).join('\n'),
+                          });
+                          setViewingRecipe(null);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/15"
+                        title="Update this recipe for the entire Community"
+                      >
+                        <Edit3 className="w-3 h-3" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          deleteCommunityRecipeDirectly(recipe);
+                          setViewingRecipe(null);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border border-rose-500/40 text-rose-400 hover:bg-rose-500/15"
+                        title="Remove from Community only (keeps it in the creator's Recipe Book)"
+                      >
+                        <Trash2 className="w-3 h-3" /> Remove
+                      </button>
+                    </>
                   )}
                   <button onClick={() => setViewingRecipe(null)} className="p-1">
                     <X className="w-4 h-4" />
