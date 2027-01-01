@@ -1,51 +1,51 @@
 export const THEME_PRESETS = [
   {
-    id: 'ntb-dev',
-    name: 'NTB Development',
-    bg: '#08101C',
-    surface: '#0F1B2D',
-    card: '#15253D',
-    accent: '#00B4D8',
-    accentText: '#04121E',
-    light: false,
-  },
-  {
-    id: 'midnight-violet',
-    name: 'Midnight Violet',
-    bg: '#0B0B14',
-    surface: '#141426',
-    card: '#1B1B33',
-    accent: '#8B5CF6',
-    accentText: '#FFFFFF',
-    light: false,
-  },
-  {
-    id: 'fresh-kitchen',
-    name: 'Fresh Kitchen',
-    bg: '#0B140F',
-    surface: '#122119',
-    card: '#1A2E23',
-    accent: '#22C55E',
-    accentText: '#052E16',
-    light: false,
-  },
-  {
-    id: 'warm-harvest',
-    name: 'Warm Harvest',
-    bg: '#160F0A',
-    surface: '#211710',
-    card: '#2E2016',
-    accent: '#F59E0B',
-    accentText: '#1A130D',
-    light: false,
-  },
-  {
-    id: 'clean-light',
-    name: 'Clean Light',
-    bg: '#F1F5F9',
+    id: 'mint-lemon',
+    name: 'Fresh Mint & Lemon',
+    bg: '#F7FBF8',
     surface: '#FFFFFF',
-    card: '#F8FAFC',
-    accent: '#0284C7',
+    card: '#FFFFFF',
+    accent: '#4F9E84',
+    accentText: '#FFFFFF',
+    light: true,
+  },
+  {
+    id: 'sage-linen',
+    name: 'Sage & Linen',
+    bg: '#FAF8F5',
+    surface: '#FFFFFF',
+    card: '#FFFFFF',
+    accent: '#5F7A61',
+    accentText: '#FFFFFF',
+    light: true,
+  },
+  {
+    id: 'soft-lavender',
+    name: 'Soft Lavender & Lilac',
+    bg: '#F9F7FC',
+    surface: '#FFFFFF',
+    card: '#FFFFFF',
+    accent: '#8B72BE',
+    accentText: '#FFFFFF',
+    light: true,
+  },
+  {
+    id: 'vintage-bistro',
+    name: 'Vintage Bistro',
+    bg: '#FBF7F0',
+    surface: '#FFFFFF',
+    card: '#FFFFFF',
+    accent: '#6F7D56',
+    accentText: '#FFFFFF',
+    light: true,
+  },
+  {
+    id: 'scandinavian-cream',
+    name: 'Scandinavian Cream',
+    bg: '#F9F6F2',
+    surface: '#FFFFFF',
+    card: '#FFFFFF',
+    accent: '#B07D62',
     accentText: '#FFFFFF',
     light: true,
   },
@@ -179,7 +179,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "b02",
@@ -246,7 +247,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "b03",
@@ -313,7 +315,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1484723091739-30a097e8f929?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "b04",
@@ -379,7 +382,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "b05",
@@ -445,7 +449,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "b06",
@@ -519,7 +524,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "b07",
@@ -585,7 +591,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1484723091739-30a097e8f929?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "b08",
@@ -652,7 +659,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "b09",
@@ -718,7 +726,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "b10",
@@ -783,7 +792,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "b11",
@@ -840,7 +850,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1484723091739-30a097e8f929?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "b12",
@@ -905,7 +916,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l01",
@@ -973,7 +985,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l02",
@@ -1049,7 +1062,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l03",
@@ -1115,7 +1129,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l04",
@@ -1181,7 +1196,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l05",
@@ -1247,7 +1263,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l06",
@@ -1313,7 +1330,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l07",
@@ -1387,7 +1405,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l08",
@@ -1455,7 +1474,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l09",
@@ -1521,7 +1541,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l10",
@@ -1578,7 +1599,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l11",
@@ -1642,7 +1664,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l12",
@@ -1707,7 +1730,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "l13",
@@ -1782,7 +1806,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d01",
@@ -1859,7 +1884,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d02",
@@ -1935,7 +1961,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d03",
@@ -2021,7 +2048,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d04",
@@ -2098,7 +2126,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d05",
@@ -2166,7 +2195,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d06",
@@ -2232,7 +2262,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d07",
@@ -2307,7 +2338,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d08",
@@ -2381,7 +2413,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d09",
@@ -2457,7 +2490,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d10",
@@ -2523,7 +2557,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d11",
@@ -2599,7 +2634,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d12",
@@ -2665,7 +2701,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d13",
@@ -2730,7 +2767,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d14",
@@ -2805,7 +2843,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "d15",
@@ -2869,7 +2908,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "s01",
@@ -2934,7 +2974,8 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "s02",
@@ -2989,7 +3030,8 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1505253716362-afaea1d3d1af?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "s03",
@@ -3053,7 +3095,8 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1564355808539-22fda35bed7e?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "s04",
@@ -3117,7 +3160,8 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "s05",
@@ -3173,7 +3217,8 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1505253716362-afaea1d3d1af?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "s06",
@@ -3227,7 +3272,8 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1564355808539-22fda35bed7e?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "s07",
@@ -3293,7 +3339,8 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "s08",
@@ -3347,7 +3394,8 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1505253716362-afaea1d3d1af?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "s09",
@@ -3403,7 +3451,8 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1564355808539-22fda35bed7e?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "s10",
@@ -3459,7 +3508,8 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "hplc-1",
@@ -3536,7 +3586,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "hplc-2",
@@ -3621,7 +3672,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "hplc-3",
@@ -3689,7 +3741,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "hplc-4",
@@ -3765,7 +3818,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "hplc-5",
@@ -3832,7 +3886,8 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1564355808539-22fda35bed7e?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "tod-1",
@@ -3908,7 +3963,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.4,
       "vitamin_c_mg": 12.0,
       "vitamin_d_mcg": 1.8
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "tod-2",
@@ -3983,7 +4039,8 @@ export const RECIPE_POOL = [
       "iron_mg": 2.8,
       "vitamin_c_mg": 18.5,
       "vitamin_d_mcg": 1.2
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "tod-3",
@@ -4059,7 +4116,8 @@ export const RECIPE_POOL = [
       "iron_mg": 3.6,
       "vitamin_c_mg": 22.0,
       "vitamin_d_mcg": 2.1
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80"
   },
   {
     "id": "tod-4",
@@ -4125,6 +4183,7 @@ export const RECIPE_POOL = [
       "iron_mg": 1.1,
       "vitamin_c_mg": 8.0,
       "vitamin_d_mcg": 0.6
-    }
+    },
+    "imageUrl": "https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?auto=format&fit=crop&w=800&q=80"
   }
 ];

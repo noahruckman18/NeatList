@@ -123,7 +123,7 @@ function TagInput({ label, tags, onChange, placeholder, borderClass, inputBg, ac
 
 function getDefaultWorkspace() {
   return {
-    themeId: 'ntb-dev',
+    themeId: 'mint-lemon',
     weeklyBudget: 150,
     snapOnly: true,
     store: 'Pay Less / Kroger',
@@ -2210,7 +2210,17 @@ export default function App() {
                           className={`rounded-2xl p-3 border ${borderClass} space-y-2`}
                           style={{ backgroundColor: theme.card }}
                         >
-                          <div className="flex items-start justify-between gap-2">
+                          {recipe.imageUrl && (
+                <div className="w-full h-40 rounded-xl overflow-hidden -mt-1 mb-2 border" style={{ borderColor: theme.border }}>
+                  <img
+                    src={recipe.imageUrl}
+                    alt={recipe.title}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                  />
+                </div>
+              )}
+              <div className="flex items-start justify-between gap-2">
                             <button
                               onClick={() =>
                                 setViewingRecipe({ recipe: r, servings: defaultServings })
