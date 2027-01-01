@@ -32,3 +32,9 @@ html.light select option {
   background: rgba(148, 163, 184, 0.35);
   border-radius: 9999px;
 }
+
+
+/* Mobile safe-area bottom nav helper */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}

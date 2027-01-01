@@ -4012,9 +4012,10 @@ export default function App() {
         <div onClick={(e) => { if (e.target === e.currentTarget) setPinModalOpen(false); }} className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleImportPinterest}
-            className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-4 border ${borderClass} space-y-3`}
+            className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl border ${borderClass} flex flex-col`}
             style={{ backgroundColor: theme.surface }}
           >
+            <div className="p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-extrabold text-sm">NeatFetch — Import Any Recipe</h2>
