@@ -48,7 +48,7 @@ export const THEME_PRESETS = [
     accent: '#B07D62',
     accentText: '#FFFFFF',
     light: true,
-  },,
+  },
   {
     id: 'midnight-mint',
     name: 'Midnight Mint (Dark)',
