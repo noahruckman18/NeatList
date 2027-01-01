@@ -796,6 +796,37 @@ export default function App() {
     }
   };
 
+
+  const pushUpdateToCommunity = async (recipe) => {
+    if (!supabase || !user || !recipe.communityId) return;
+    try {
+      const { error } = await supabase
+        .from('community_recipes')
+        .update({
+          title: recipe.title,
+          meal_type: recipe.mealType || 'Dinner',
+          prep_minutes: Number(recipe.prepMinutes || 15),
+          cook_minutes: Number(recipe.cookMinutes || 20),
+          servings: Number(recipe.baseServings || recipe.servings || 4),
+          estimated_cost: Number(recipe.estimatedCost || 0),
+          ingredients: recipe.ingredients || [],
+          instructions: recipe.instructions || [],
+          source_url: recipe.sourceUrl || '',
+          tags: recipe.tags || [],
+          macros: recipe.macros || null,
+          micronutrients: recipe.micronutrients || null,
+        })
+        .eq('id', recipe.communityId)
+        .eq('author_id', user.id);
+
+      if (error) throw error;
+      showToast(`Pushed updates for "${recipe.title}" to Community!`);
+      fetchCommunityRecipes();
+    } catch (err) {
+      showToast(err.message || 'Could not push updates to Community.');
+    }
+  };
+
   const updateCommunityRecipe = async (e) => {
     e.preventDefault();
     if (!supabase || !user || !editingCommunityRecipe) return;
@@ -946,7 +977,37 @@ export default function App() {
     showToast(`Added "${recipe.title}" to My Book!`);
   };
 
-  const deleteRecipeFromBook = (recipe) => {
+  const deleteRecipeFromBook = async (recipe) => {
+    // 1. Delete from Community FIRST (if logged in and shared)
+    if (supabase && user && (recipe.sharedToCommunity || recipe.communityId)) {
+      try {
+        let query = supabase
+          .from('community_recipes')
+          .delete()
+          .eq('author_id', user.id);
+
+        if (recipe.communityId) {
+          query = query.eq('id', recipe.communityId);
+        } else {
+          // Fallback if an older local copy lost its communityId
+          query = query.eq('title', recipe.title);
+        }
+
+        const { error } = await query;
+        if (error) {
+          console.error('Community delete failed:', error);
+          showToast('Could not remove from Community — check your permissions.');
+          return;
+        }
+        fetchCommunityRecipes();
+      } catch (err) {
+        console.error('Community delete error:', err);
+        showToast('Could not reach Community to delete recipe.');
+        return;
+      }
+    }
+
+    // 2. Remove from My Book and any planned meals
     setState((prev) => ({
       ...prev,
       recipes: prev.recipes.filter((r) => r.id !== recipe.id),
@@ -960,15 +1021,12 @@ export default function App() {
         ),
       })),
     }));
-    if (recipe.sharedToCommunity && recipe.communityId && supabase && user) {
-      supabase
-        .from('community_recipes')
-        .delete()
-        .eq('id', recipe.communityId)
-        .eq('author_id', user.id)
-        .then(() => fetchCommunityRecipes());
-    }
-    showToast(`Deleted "${recipe.title}" from My Book.`);
+
+    showToast(
+      recipe.sharedToCommunity || recipe.communityId
+        ? `Deleted "${recipe.title}" from My Book & Community.`
+        : `Deleted "${recipe.title}" from My Book.`
+    );
   };
 
   const handleFetchPinterestUrl = async () => {
@@ -2099,35 +2157,48 @@ export default function App() {
                         <Trash2 className="w-3 h-3" />
                         <span>Delete</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (r.sharedToCommunity && r.communityId) {
-                            unshareRecipeFromCommunity(r);
-                          } else {
-                            publishRecipeToCommunity(r).then((cid) => {
-                              if (cid) {
-                                setState((prev) => ({
-                                  ...prev,
-                                  recipes: prev.recipes.map((x) =>
-                                    x.id === r.id
-                                      ? { ...x, sharedToCommunity: true, communityId: cid }
-                                      : x
-                                  ),
-                                }));
-                              }
-                            });
-                          }
-                        }}
-                        className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full border ${
-                          r.sharedToCommunity
-                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                            : borderClass
-                        }`}
-                      >
-                        <Share2 className="w-3 h-3" />
-                        <span>{r.sharedToCommunity ? 'Shared (Opt Out)' : 'Share to Community'}</span>
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {r.sharedToCommunity && r.communityId && (
+                          <button
+                            type="button"
+                            onClick={() => pushUpdateToCommunity(r)}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/15"
+                            title="Push your latest changes to the Community copy"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            <span>Push Update</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (r.sharedToCommunity && r.communityId) {
+                              unshareRecipeFromCommunity(r);
+                            } else {
+                              publishRecipeToCommunity(r).then((cid) => {
+                                if (cid) {
+                                  setState((prev) => ({
+                                    ...prev,
+                                    recipes: prev.recipes.map((x) =>
+                                      x.id === r.id
+                                        ? { ...x, sharedToCommunity: true, communityId: cid }
+                                        : x
+                                    ),
+                                  }));
+                                }
+                              });
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full border ${
+                            r.sharedToCommunity
+                              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                              : borderClass
+                          }`}
+                        >
+                          <Share2 className="w-3 h-3" />
+                          <span>{r.sharedToCommunity ? 'Shared (Opt Out)' : 'Share to Community'}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );

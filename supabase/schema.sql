@@ -61,3 +61,11 @@ create policy "Authors can delete their own shared recipes"
 grant usage on schema public to anon, authenticated;
 grant select on public.community_recipes to anon, authenticated;
 grant insert, delete on public.community_recipes to authenticated;
+
+
+-- Cache USDA ingredient lookups so common items never burn rate limits
+create table if not exists public.ingredient_nutrition_cache (
+  query text primary key,
+  food_nutrients jsonb not null,
+  updated_at timestamptz default now()
+);

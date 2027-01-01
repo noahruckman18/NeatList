@@ -1,4 +1,5 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -6,6 +7,13 @@ const corsHeaders = {
 };
 
 const USDA_API_KEY = Deno.env.get('USDA_API_KEY') || 'DEMO_KEY';
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+
+const supabaseAdmin =
+  SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
+    ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    : null;
 
 const UNIT_TO_GRAMS: Record<string, number> = {
   g: 1,
@@ -62,7 +70,7 @@ function parseQuantity(raw: string): number {
   if (mixedMatch) {
     return Number(mixedMatch[1]) + Number(mixedMatch[2]) / Math.max(1, Number(mixedMatch[3]));
   }
-  // Handle smashed mixed fractions from web scrapers like "11/4" -> "1 1/4" (when numerator > denominator and looks like <whole><1-digit>/<2|3|4|8>)
+  // Handle smashed mixed fractions from web scrapers like "11/4" -> "1 1/4"
   const smashedMatch = s.match(/^(\d+)([1-9])\/(2|3|4|8)\b/);
   if (smashedMatch) {
     return Number(smashedMatch[1]) + Number(smashedMatch[2]) / Number(smashedMatch[3]);
@@ -119,6 +127,67 @@ function getNutrient(nutrients: any[], targets: string[]): number {
   return 0;
 }
 
+async function fetchFoodNutrientsWithCache(query: string): Promise<{ nutrients: any[] | null; fromCache: boolean }> {
+  // 1) Check Supabase ingredient_nutrition_cache first
+  if (supabaseAdmin) {
+    try {
+      const { data: cached } = await supabaseAdmin
+        .from('ingredient_nutrition_cache')
+        .select('food_nutrients')
+        .eq('query', query)
+        .maybeSingle();
+      if (cached && Array.isArray(cached.food_nutrients) && cached.food_nutrients.length > 0) {
+        return { nutrients: cached.food_nutrients, fromCache: true };
+      }
+    } catch {
+      // fall through to USDA API on cache read error
+    }
+  }
+
+  // 2) Try USDA generic reference foods first (Foundation, SR Legacy)
+  let food: any = null;
+  const urlGeneric = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&dataType=${encodeURIComponent('Foundation,SR Legacy')}&pageSize=3&api_key=${encodeURIComponent(USDA_API_KEY)}`;
+  const resGeneric = await fetch(urlGeneric);
+  if (resGeneric.ok) {
+    const dataGeneric = await resGeneric.json();
+    food = dataGeneric?.foods?.[0] || null;
+  }
+
+  // 3) Fallback: retry without dataType filter if no generic match was found
+  if (!food) {
+    const urlAny = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&pageSize=3&api_key=${encodeURIComponent(USDA_API_KEY)}`;
+    const resAny = await fetch(urlAny);
+    if (resAny.ok) {
+      const dataAny = await resAny.json();
+      food = dataAny?.foods?.[0] || null;
+    }
+  }
+
+  if (!food || !Array.isArray(food.foodNutrients)) {
+    return { nutrients: null, fromCache: false };
+  }
+
+  // 4) Save to ingredient_nutrition_cache for future requests
+  if (supabaseAdmin) {
+    try {
+      await supabaseAdmin
+        .from('ingredient_nutrition_cache')
+        .upsert(
+          {
+            query,
+            food_nutrients: food.foodNutrients,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'query' }
+        );
+    } catch {
+      // ignore cache write errors
+    }
+  }
+
+  return { nutrients: food.foodNutrients, fromCache: false };
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -149,6 +218,7 @@ serve(async (req) => {
     };
 
     let matched = 0;
+    let cacheHits = 0;
 
     await Promise.all(
       ingredients.slice(0, 20).map(async (ing: any) => {
@@ -161,27 +231,11 @@ serve(async (req) => {
         const scale = effectiveGrams / 100;
 
         try {
-          let food = null;
-          // 1) Try generic reference foods first (Foundation, SR Legacy)
-          const urlGeneric = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&dataType=${encodeURIComponent('Foundation,SR Legacy')}&pageSize=3&api_key=${encodeURIComponent(USDA_API_KEY)}`;
-          const resGeneric = await fetch(urlGeneric);
-          if (resGeneric.ok) {
-            const dataGeneric = await resGeneric.json();
-            food = dataGeneric?.foods?.[0] || null;
-          }
-          // 2) Fallback: retry without dataType filter if no generic match was found
-          if (!food) {
-            const urlAny = `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&pageSize=3&api_key=${encodeURIComponent(USDA_API_KEY)}`;
-            const resAny = await fetch(urlAny);
-            if (resAny.ok) {
-              const dataAny = await resAny.json();
-              food = dataAny?.foods?.[0] || null;
-            }
-          }
-          if (!food || !Array.isArray(food.foodNutrients)) return;
+          const { nutrients: fn, fromCache } = await fetchFoodNutrientsWithCache(query);
+          if (!fn) return;
+          if (fromCache) cacheHits++;
 
           matched++;
-          const fn = food.foodNutrients;
           totals.protein += getNutrient(fn, ['protein']) * scale;
           totals.carbs += getNutrient(fn, ['carbohydrate, by difference', 'carbohydrate']) * scale;
           totals.fat += getNutrient(fn, ['total lipid (fat)', 'total lipid']) * scale;
@@ -221,6 +275,7 @@ serve(async (req) => {
         micronutrients,
         matchedIngredients: matched,
         totalIngredients: ingredients.length,
+        cacheHits,
         servings: srv,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
