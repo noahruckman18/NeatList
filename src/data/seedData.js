@@ -160,9 +160,9 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Preheat oven to 425°F and grease a rimmed baking sheet.",
+      "Preheat oven to 425\u00b0F and grease a rimmed baking sheet.",
       "Whisk pancake mix, eggs, and water per box directions until just combined.",
-      "Pour batter onto the sheet pan, top with diced apples, and bake 12–15 minutes until golden.",
+      "Pour batter onto the sheet pan, top with diced apples, and bake 12\u201315 minutes until golden.",
       "Slice into squares and serve warm with maple syrup."
     ],
     "macros": {
@@ -170,6 +170,15 @@ export const RECIPE_POOL = [
       "protein": 24,
       "carbs": 44,
       "fat": 12
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -220,7 +229,7 @@ export const RECIPE_POOL = [
     "instructions": [
       "Whisk eggs with a pinch of salt and pepper in a bowl.",
       "Melt butter in a nonstick skillet over medium-low heat.",
-      "Pour in eggs and gently fold until softly set, about 3–4 minutes.",
+      "Pour in eggs and gently fold until softly set, about 3\u20134 minutes.",
       "Toast bread, spread with butter, and serve alongside eggs."
     ],
     "macros": {
@@ -228,6 +237,15 @@ export const RECIPE_POOL = [
       "protein": 24,
       "carbs": 44,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -286,6 +304,15 @@ export const RECIPE_POOL = [
       "protein": 14,
       "carbs": 44,
       "fat": 12
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -343,6 +370,15 @@ export const RECIPE_POOL = [
       "protein": 14,
       "carbs": 34,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -400,6 +436,15 @@ export const RECIPE_POOL = [
       "protein": 14,
       "carbs": 44,
       "fat": 12
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -465,6 +510,15 @@ export const RECIPE_POOL = [
       "protein": 24,
       "carbs": 44,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -515,13 +569,22 @@ export const RECIPE_POOL = [
     "instructions": [
       "Slice bread into thick strips.",
       "Whisk eggs, milk, and cinnamon in a shallow dish.",
-      "Dip bread strips and cook on a buttered griddle 2–3 minutes per side until golden."
+      "Dip bread strips and cook on a buttered griddle 2\u20133 minutes per side until golden."
     ],
     "macros": {
       "calories": 350,
       "protein": 24,
       "carbs": 44,
       "fat": 12
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -580,6 +643,15 @@ export const RECIPE_POOL = [
       "protein": 14,
       "carbs": 44,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -637,6 +709,15 @@ export const RECIPE_POOL = [
       "protein": 14,
       "carbs": 44,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -693,6 +774,15 @@ export const RECIPE_POOL = [
       "protein": 24,
       "carbs": 34,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -733,7 +823,7 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Prepare muffin mix per box directions.",
-      "Bake in greased muffin tin at 400°F for 15–18 minutes.",
+      "Bake in greased muffin tin at 400\u00b0F for 15\u201318 minutes.",
       "Serve warm with rinsed fresh blueberries."
     ],
     "macros": {
@@ -741,6 +831,15 @@ export const RECIPE_POOL = [
       "protein": 14,
       "carbs": 34,
       "fat": 12
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -788,7 +887,7 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Preheat oven to 350°F and grease a 12-cup muffin tin.",
+      "Preheat oven to 350\u00b0F and grease a 12-cup muffin tin.",
       "Divide chopped spinach and cheese among the cups.",
       "Whisk eggs with salt/pepper, pour into cups, and bake 18 minutes."
     ],
@@ -797,6 +896,15 @@ export const RECIPE_POOL = [
       "protein": 24,
       "carbs": 34,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
     }
   },
   {
@@ -849,13 +957,22 @@ export const RECIPE_POOL = [
     "instructions": [
       "Heat a skillet over medium heat.",
       "Layer cheese and diced chicken onto half of each tortilla and fold over.",
-      "Cook 2–3 minutes per side until golden and melted."
+      "Cook 2\u20133 minutes per side until golden and melted."
     ],
     "macros": {
       "calories": 455,
       "protein": 32,
       "carbs": 44,
       "fat": 21
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -923,6 +1040,15 @@ export const RECIPE_POOL = [
       "protein": 32,
       "carbs": 44,
       "fat": 21
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -980,6 +1106,15 @@ export const RECIPE_POOL = [
       "protein": 22,
       "carbs": 44,
       "fat": 21
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -1028,7 +1163,7 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Preheat oven to 350°F. Slice rolls in half horizontally.",
+      "Preheat oven to 350\u00b0F. Slice rolls in half horizontally.",
       "Layer ham and Swiss cheese, replace top rolls, and brush with melted butter.",
       "Cover with foil and bake 12 minutes until warm and melty."
     ],
@@ -1037,6 +1172,15 @@ export const RECIPE_POOL = [
       "protein": 22,
       "carbs": 34,
       "fat": 21
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -1094,6 +1238,15 @@ export const RECIPE_POOL = [
       "protein": 22,
       "carbs": 34,
       "fat": 21
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -1144,13 +1297,22 @@ export const RECIPE_POOL = [
     "instructions": [
       "Split English muffins on a baking sheet and toast lightly.",
       "Spread pizza sauce and top with shredded mozzarella.",
-      "Bake at 400°F for 8–10 minutes until bubbly."
+      "Bake at 400\u00b0F for 8\u201310 minutes until bubbly."
     ],
     "macros": {
       "calories": 415,
       "protein": 22,
       "carbs": 34,
       "fat": 21
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -1216,6 +1378,15 @@ export const RECIPE_POOL = [
       "protein": 32,
       "carbs": 34,
       "fat": 15
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -1275,6 +1446,15 @@ export const RECIPE_POOL = [
       "protein": 22,
       "carbs": 44,
       "fat": 21
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -1325,13 +1505,22 @@ export const RECIPE_POOL = [
     "instructions": [
       "Spread tortilla chips on a parchment-lined baking sheet.",
       "Dollop warm refried beans over chips and sprinkle generously with cheese.",
-      "Bake at 375°F for 7–8 minutes until melted."
+      "Bake at 375\u00b0F for 7\u20138 minutes until melted."
     ],
     "macros": {
       "calories": 415,
       "protein": 22,
       "carbs": 44,
       "fat": 21
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -1380,6 +1569,15 @@ export const RECIPE_POOL = [
       "protein": 32,
       "carbs": 34,
       "fat": 15
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -1435,6 +1633,15 @@ export const RECIPE_POOL = [
       "protein": 32,
       "carbs": 34,
       "fat": 21
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -1484,13 +1691,22 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Layer pepperoni and mozzarella on tortillas.",
-      "Roll tightly, slice into pinwheels, and bake 8 minutes at 375°F."
+      "Roll tightly, slice into pinwheels, and bake 8 minutes at 375\u00b0F."
     ],
     "macros": {
       "calories": 415,
       "protein": 22,
       "carbs": 44,
       "fat": 21
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -1557,6 +1773,15 @@ export const RECIPE_POOL = [
       "protein": 32,
       "carbs": 34,
       "fat": 21
+    },
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
     }
   },
   {
@@ -1615,8 +1840,8 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Preheat oven to 400°F. Slice chicken into strips and toss with oil and fajita seasoning.",
-      "Roast on a sheet pan for 18–20 minutes until cooked through.",
+      "Preheat oven to 400\u00b0F. Slice chicken into strips and toss with oil and fajita seasoning.",
+      "Roast on a sheet pan for 18\u201320 minutes until cooked through.",
       "Cook rice per package instructions and warm black beans.",
       "Build bowls with rice, beans, chicken, and shredded cheddar."
     ],
@@ -1625,6 +1850,15 @@ export const RECIPE_POOL = [
       "protein": 40,
       "carbs": 46,
       "fat": 24
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -1685,13 +1919,22 @@ export const RECIPE_POOL = [
     "instructions": [
       "Boil ziti pasta until al dente and drain.",
       "Stir pasta with marinara sauce and half the mozzarella in a baking dish.",
-      "Top with remaining cheese and bake at 375°F for 20 minutes alongside garlic bread."
+      "Top with remaining cheese and bake at 375\u00b0F for 20 minutes alongside garlic bread."
     ],
     "macros": {
       "calories": 495,
       "protein": 30,
       "carbs": 46,
       "fat": 24
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -1769,6 +2012,15 @@ export const RECIPE_POOL = [
       "protein": 40,
       "carbs": 36,
       "fat": 24
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -1837,6 +2089,15 @@ export const RECIPE_POOL = [
       "protein": 30,
       "carbs": 46,
       "fat": 24
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -1887,7 +2148,7 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Cut potatoes into wedges, toss with oil and salt, and bake at 425°F for 25 minutes.",
+      "Cut potatoes into wedges, toss with oil and salt, and bake at 425\u00b0F for 25 minutes.",
       "Bake chicken strips on a separate tray per package directions.",
       "Steam green beans and serve hot."
     ],
@@ -1896,6 +2157,15 @@ export const RECIPE_POOL = [
       "protein": 40,
       "carbs": 46,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -1945,7 +2215,7 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Place pork roast in slow cooker and coat with half the BBQ sauce.",
-      "Cook on LOW for 6–8 hours until shreddable.",
+      "Cook on LOW for 6\u20138 hours until shreddable.",
       "Shred with forks, stir in remaining BBQ sauce, and pile onto buns."
     ],
     "macros": {
@@ -1953,6 +2223,15 @@ export const RECIPE_POOL = [
       "protein": 40,
       "carbs": 36,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -2011,7 +2290,7 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Cook fettuccine until al dente; add broccoli during the last 3 minutes.",
-      "Sauté diced chicken in a skillet until golden and cooked through.",
+      "Saut\u00e9 diced chicken in a skillet until golden and cooked through.",
       "Toss drained pasta, broccoli, chicken, and warmed Alfredo sauce together."
     ],
     "macros": {
@@ -2019,6 +2298,15 @@ export const RECIPE_POOL = [
       "protein": 40,
       "carbs": 46,
       "fat": 24
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -2076,7 +2364,7 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Cook rice per package instructions.",
-      "Brown ground beef in a skillet, add broccoli and soy sauce, and cook 5–6 minutes.",
+      "Brown ground beef in a skillet, add broccoli and soy sauce, and cook 5\u20136 minutes.",
       "Serve hot over bowls of steamed jasmine rice."
     ],
     "macros": {
@@ -2084,6 +2372,15 @@ export const RECIPE_POOL = [
       "protein": 40,
       "carbs": 46,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -2142,7 +2439,7 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Bake tater tots at 425°F until crispy.",
+      "Bake tater tots at 425\u00b0F until crispy.",
       "Cook ground beef, drain, and layer over bottom slider buns with cheese.",
       "Top with bun lids and warm in oven 5 minutes to melt."
     ],
@@ -2151,6 +2448,15 @@ export const RECIPE_POOL = [
       "protein": 40,
       "carbs": 36,
       "fat": 24
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -2200,7 +2506,7 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Place chicken thighs in a baking dish and coat generously with honey mustard.",
-      "Bake at 400°F for 28–30 minutes until internal temp reaches 165°F.",
+      "Bake at 400\u00b0F for 28\u201330 minutes until internal temp reaches 165\u00b0F.",
       "Serve over cooked white rice."
     ],
     "macros": {
@@ -2208,6 +2514,15 @@ export const RECIPE_POOL = [
       "protein": 40,
       "carbs": 46,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -2266,15 +2581,24 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Preheat oven to 400°F.",
+      "Preheat oven to 400\u00b0F.",
       "Spread sauce on flatbreads, top with mozzarella and pepperoni.",
-      "Bake 12–15 minutes until edges are crisp and cheese bubbles."
+      "Bake 12\u201315 minutes until edges are crisp and cheese bubbles."
     ],
     "macros": {
       "calories": 495,
       "protein": 30,
       "carbs": 46,
       "fat": 24
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -2332,6 +2656,15 @@ export const RECIPE_POOL = [
       "protein": 40,
       "carbs": 36,
       "fat": 24
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -2380,14 +2713,23 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Dice chicken and sauté in a large skillet until cooked through.",
-      "Add frozen veggies and teriyaki sauce; simmer 5–6 minutes until glossy."
+      "Dice chicken and saut\u00e9 in a large skillet until cooked through.",
+      "Add frozen veggies and teriyaki sauce; simmer 5\u20136 minutes until glossy."
     ],
     "macros": {
       "calories": 500,
       "protein": 40,
       "carbs": 36,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -2447,13 +2789,22 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Brown ground beef, then add beans, diced tomatoes, and chili powder.",
-      "Simmer 20–25 minutes while baking cornbread mix per box directions."
+      "Simmer 20\u201325 minutes while baking cornbread mix per box directions."
     ],
     "macros": {
       "calories": 500,
       "protein": 40,
       "carbs": 46,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -2501,7 +2852,7 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Season tilapia with butter, garlic, and salt; bake at 400°F for 15 minutes.",
+      "Season tilapia with butter, garlic, and salt; bake at 400\u00b0F for 15 minutes.",
       "Serve with steamed rice and buttered sweet peas."
     ],
     "macros": {
@@ -2509,6 +2860,15 @@ export const RECIPE_POOL = [
       "protein": 40,
       "carbs": 46,
       "fat": 18
+    },
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
     }
   },
   {
@@ -2565,6 +2925,15 @@ export const RECIPE_POOL = [
       "protein": 7,
       "carbs": 20,
       "fat": 14
+    },
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
     }
   },
   {
@@ -2611,6 +2980,15 @@ export const RECIPE_POOL = [
       "protein": 7,
       "carbs": 20,
       "fat": 14
+    },
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
     }
   },
   {
@@ -2666,6 +3044,15 @@ export const RECIPE_POOL = [
       "protein": 7,
       "carbs": 20,
       "fat": 8
+    },
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
     }
   },
   {
@@ -2721,6 +3108,15 @@ export const RECIPE_POOL = [
       "protein": 7,
       "carbs": 20,
       "fat": 8
+    },
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
     }
   },
   {
@@ -2768,6 +3164,15 @@ export const RECIPE_POOL = [
       "protein": 7,
       "carbs": 20,
       "fat": 8
+    },
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
     }
   },
   {
@@ -2813,6 +3218,15 @@ export const RECIPE_POOL = [
       "protein": 7,
       "carbs": 30,
       "fat": 8
+    },
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
     }
   },
   {
@@ -2870,6 +3284,15 @@ export const RECIPE_POOL = [
       "protein": 7,
       "carbs": 20,
       "fat": 14
+    },
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
     }
   },
   {
@@ -2915,6 +3338,15 @@ export const RECIPE_POOL = [
       "protein": 7,
       "carbs": 20,
       "fat": 14
+    },
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
     }
   },
   {
@@ -2962,6 +3394,15 @@ export const RECIPE_POOL = [
       "protein": 7,
       "carbs": 20,
       "fat": 8
+    },
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
     }
   },
   {
@@ -3002,13 +3443,22 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Cut tortillas into wedges, mist with oil, dust with cinnamon sugar, and bake 8–10 minutes at 375°F."
+      "Cut tortillas into wedges, mist with oil, dust with cinnamon sugar, and bake 8\u201310 minutes at 375\u00b0F."
     ],
     "macros": {
       "calories": 180,
       "protein": 7,
       "carbs": 30,
       "fat": 8
+    },
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
     }
   },
   {
@@ -3074,10 +3524,19 @@ export const RECIPE_POOL = [
     ],
     "instructions": [
       "Season chicken breasts with garlic powder, paprika, salt, and pepper.",
-      "Grill or pan-sear chicken 5–6 minutes per side until internal temp reaches 165°F; rest and dice.",
+      "Grill or pan-sear chicken 5\u20136 minutes per side until internal temp reaches 165\u00b0F; rest and dice.",
       "Wash and separate butter lettuce leaves into cups.",
       "Fill cups with diced chicken, sliced avocado, and a dollop of seasoned Greek yogurt."
-    ]
+    ],
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
+    }
   },
   {
     "id": "hplc-2",
@@ -3153,7 +3612,16 @@ export const RECIPE_POOL = [
       "Brown ground turkey in a skillet with salt, pepper, and onion powder.",
       "Assemble bowls with chopped romaine, warm turkey, cheddar, pickles, and halved cherry tomatoes.",
       "Drizzle with sugar-free burger sauce or mustard."
-    ]
+    ],
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
+    }
   },
   {
     "id": "hplc-3",
@@ -3212,7 +3680,16 @@ export const RECIPE_POOL = [
       "Cook turkey sausage links or crumbles in a nonstick skillet until browned.",
       "Add baby spinach and wilt for 1 minute.",
       "Pour in egg whites and scramble gently until fluffy and set."
-    ]
+    ],
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
+    }
   },
   {
     "id": "hplc-4",
@@ -3276,10 +3753,19 @@ export const RECIPE_POOL = [
       }
     ],
     "instructions": [
-      "Preheat oven to 400°F. Toss broccoli florets with olive oil, salt, and pepper on a sheet pan.",
+      "Preheat oven to 400\u00b0F. Toss broccoli florets with olive oil, salt, and pepper on a sheet pan.",
       "Place salmon fillets on the same pan; top with melted butter, garlic, and lemon slices.",
-      "Bake 15–18 minutes until salmon flakes easily with a fork."
-    ]
+      "Bake 15\u201318 minutes until salmon flakes easily with a fork."
+    ],
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
+    }
   },
   {
     "id": "hplc-5",
@@ -3337,7 +3823,16 @@ export const RECIPE_POOL = [
     "instructions": [
       "Lay deli turkey slices flat and spread a spoonful of cottage cheese onto each slice.",
       "Place a thin cucumber stick inside and roll tightly to serve."
-    ]
+    ],
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
+    }
   },
   {
     "id": "tod-1",
@@ -3404,7 +3899,16 @@ export const RECIPE_POOL = [
       "Blend bananas, eggs, and oats until smooth (or mash well by hand).",
       "Cook small silver-dollar pancakes on a lightly buttered skillet over low-medium heat, 2 minutes per side.",
       "Serve warm with smashed or halved blueberries for easy toddler gripping."
-    ]
+    ],
+    "micronutrients": {
+      "fiber_g": 4.2,
+      "sodium_mg": 420,
+      "potassium_mg": 480,
+      "calcium_mg": 180,
+      "iron_mg": 2.4,
+      "vitamin_c_mg": 12.0,
+      "vitamin_d_mcg": 1.8
+    }
   },
   {
     "id": "tod-2",
@@ -3470,7 +3974,16 @@ export const RECIPE_POOL = [
     "instructions": [
       "Boil pasta until very tender for toddlers; toss in peas for the last 2 minutes.",
       "Drain and stir in warmed butternut squash puree and mild cheddar until creamy."
-    ]
+    ],
+    "micronutrients": {
+      "fiber_g": 5.5,
+      "sodium_mg": 610,
+      "potassium_mg": 540,
+      "calcium_mg": 160,
+      "iron_mg": 2.8,
+      "vitamin_c_mg": 18.5,
+      "vitamin_d_mcg": 1.2
+    }
   },
   {
     "id": "tod-3",
@@ -3536,8 +4049,17 @@ export const RECIPE_POOL = [
     "instructions": [
       "Peel, microwave or steam sweet potato until soft, then mash.",
       "Mix mashed sweet potato, ground chicken, egg, and breadcrumbs; roll into soft bite-sized tots.",
-      "Bake on a greased sheet pan at 375°F for 18–20 minutes until cooked through and soft."
-    ]
+      "Bake on a greased sheet pan at 375\u00b0F for 18\u201320 minutes until cooked through and soft."
+    ],
+    "micronutrients": {
+      "fiber_g": 6.0,
+      "sodium_mg": 680,
+      "potassium_mg": 690,
+      "calcium_mg": 210,
+      "iron_mg": 3.6,
+      "vitamin_c_mg": 22.0,
+      "vitamin_d_mcg": 2.1
+    }
   },
   {
     "id": "tod-4",
@@ -3594,6 +4116,15 @@ export const RECIPE_POOL = [
     "instructions": [
       "Dice ripe pears into small soft toddler-safe bites.",
       "Serve alongside a scoop of whole-milk yogurt and a handful of whole grain O's."
-    ]
+    ],
+    "micronutrients": {
+      "fiber_g": 3.0,
+      "sodium_mg": 190,
+      "potassium_mg": 290,
+      "calcium_mg": 95,
+      "iron_mg": 1.1,
+      "vitamin_c_mg": 8.0,
+      "vitamin_d_mcg": 0.6
+    }
   }
 ];

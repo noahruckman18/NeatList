@@ -1831,6 +1831,22 @@ export default function App() {
                                     </span>
                                     <div className="flex items-center gap-1.5">
                                       <button
+                                        type="button"
+                                        onClick={() => setMealSpecialStatus(dayIdx, slot, 'leftovers')}
+                                        className={`text-[10px] font-bold px-2 py-1 rounded-lg border ${borderClass} hover:opacity-80`}
+                                        title="Mark as Use Leftovers (skipped by Auto-Fill)"
+                                      >
+                                        Leftovers
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setMealSpecialStatus(dayIdx, slot, 'fend')}
+                                        className={`text-[10px] font-bold px-2 py-1 rounded-lg border ${borderClass} hover:opacity-80`}
+                                        title="Mark as Fend for Yourself (skipped by Auto-Fill)"
+                                      >
+                                        Fend
+                                      </button>
+                                      <button
                                         onClick={() => generateIdeaForSlot(dayIdx, slot)}
                                         className="text-[10px] font-bold px-2.5 py-1 rounded-lg border border-cyan-500/40 text-cyan-400"
                                       >
@@ -3490,15 +3506,16 @@ export default function App() {
               </div>
               <div className="col-span-2 grid grid-cols-2 gap-2 items-end">
               <select
-                value={pinForm.targetDayIdx}
-                onChange={(e) => setPinForm((p) => ({ ...p, targetDayIdx: e.target.value }))}
+                value={pinForm.folder || (state.folders && state.folders[0]) || 'All Recipes'}
+                onChange={(e) => setPinForm((p) => ({ ...p, folder: e.target.value }))}
                 className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
               >
-                {DAYS_OF_WEEK.map((d, i) => (
-                  <option key={d} value={i}>
-                    {d}
+                {(state.folders || ['All Recipes']).map((f) => (
+                  <option key={f} value={f}>
+                    {f}
                   </option>
                 ))}
+                <option value="__NEW__">+ New Folder...</option>
               </select>
               <select
                 value={pinForm.mealType}
