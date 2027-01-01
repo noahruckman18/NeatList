@@ -499,6 +499,47 @@ export default function App() {
 
   const [viewingRecipe, setViewingRecipe] = useState(null);
   const [editingCommunityRecipe, setEditingCommunityRecipe] = useState(null);
+  const ADMIN_USER_ID = '25d9f287-48e1-4e41-8f95-8ef2c2225cb9';
+  const isAdminAccount = Boolean(user && user.id === ADMIN_USER_ID);
+  const [adminMode, setAdminMode] = useState(false); // Always defaults to OFF
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [impersonatingUser, setImpersonatingUser] = useState(null); // { user_id, label }
+  const [adminBackupState, setAdminBackupState] = useState(null);
+  const [tourStep, setTourStep] = useState(null); // null | 0..5
+
+  const TOUR_STEPS = [
+    {
+      tab: 'plan',
+      title: '1/6 • Weekly Meal Plan',
+      body: 'Here is your weekly meal grid. You can lock days, auto-fill dinners to match your budget, or mark any slot as Leftovers or Fend for Yourself.',
+    },
+    {
+      tab: 'recipes',
+      title: '2/6 • Recipe Book & NeatFetch',
+      body: 'Save all your recipes here. Tap NeatFetch to paste any recipe URL—it pulls ingredients, converts grams to US units, and files them into your chosen folder.',
+    },
+    {
+      tab: 'community',
+      title: '3/6 • Community Recipes',
+      body: 'Browse meals shared by other NeatList users. You can opt-in to share any recipe from My Book, push updates anytime, or remove it cleanly.',
+    },
+    {
+      tab: 'cart',
+      title: '4/6 • Smart Grocery Cart',
+      body: 'Your cart automatically combines and scales ingredients for all planned meals based on your household size, then lets you push items to Kroger or Walmart.',
+    },
+    {
+      tab: 'family',
+      title: '5/6 • Family & Default Servings',
+      body: 'Add household members, allergies, and dislikes here. NeatList automatically defaults new recipe servings to your family size.',
+    },
+    {
+      tab: 'settings',
+      title: '6/6 • Settings & Walkthrough',
+      body: 'Customize themes, sync your Supabase account, or tap "Replay Walkthrough" anytime you want a refresher.',
+    },
+  ];
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [walkthroughStep, setWalkthroughStep] = useState(0);
@@ -854,6 +895,65 @@ export default function App() {
     };
     commitMealToPlan(dayIdx, slot, specialMeal);
     showToast(`Marked ${DAYS_OF_WEEK[dayIdx]} ${slot} as "${specialMeal.title}".`);
+  };
+
+
+  const fetchAdminUsers = async () => {
+    if (!supabase || !isAdminAccount) return;
+    setAdminLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('user_workspaces')
+        .select('user_id, updated_at, data')
+        .order('updated_at', { ascending: false });
+      if (error) throw error;
+      setAdminUsers(data || []);
+    } catch (err) {
+      showToast(err.message || 'Could not load user workspaces.');
+    } finally {
+      setAdminLoading(false);
+    }
+  };
+
+  const startImpersonation = (row) => {
+    if (!row || !row.data) return;
+    setAdminBackupState(state);
+    setImpersonatingUser({
+      user_id: row.user_id,
+      updated_at: row.updated_at,
+      label: row.user_id.slice(0, 8) + '…',
+    });
+    setState((prev) => ({ ...prev, ...row.data }));
+    setTab('plan');
+    showToast(`Viewing workspace for ${row.user_id.slice(0, 8)}…`);
+  };
+
+  const saveImpersonatedWorkspace = async () => {
+    if (!supabase || !isAdminAccount || !impersonatingUser) return;
+    try {
+      const { error } = await supabase
+        .from('user_workspaces')
+        .update({ data: state, updated_at: new Date().toISOString() })
+        .eq('user_id', impersonatingUser.user_id);
+      if (error) throw error;
+      showToast(`Saved changes for ${impersonatingUser.label}!`);
+      fetchAdminUsers();
+    } catch (err) {
+      showToast(err.message || 'Could not save user workspace.');
+    }
+  };
+
+  const exitImpersonation = () => {
+    if (adminBackupState) setState(adminBackupState);
+    setAdminBackupState(null);
+    setImpersonatingUser(null);
+    setTab('settings');
+    showToast('Returned to your own workspace.');
+  };
+
+  const startSpotlightTour = () => {
+    setTab(TOUR_STEPS[0].tab);
+    setTourStep(0);
   };
 
   const updateCommunityRecipe = async (e) => {
@@ -3048,7 +3148,7 @@ export default function App() {
                   )}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  {user && recipe.isCommunity && recipe.authorId === user.id && (
+                  {user && recipe.isCommunity && (recipe.authorId === user.id || (isAdminAccount && adminMode)) && (
                     <button
                       type="button"
                       onClick={() => {
@@ -3666,6 +3766,86 @@ export default function App() {
               Save Changes for Community
             </button>
           </form>
+        </div>
+      )}
+
+      {/* Sticky Admin Impersonation Banner */}
+      {impersonatingUser && (
+        <div className="fixed top-0 left-0 right-0 z-50 bg-amber-500 text-slate-950 px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold shadow-lg">
+          <span className="truncate">
+            Viewing user workspace: {impersonatingUser.label}
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={saveImpersonatedWorkspace}
+              className="px-2.5 py-1 rounded-lg bg-slate-950 text-amber-300 text-[10px] font-extrabold"
+            >
+              Save Changes
+            </button>
+            <button
+              type="button"
+              onClick={exitImpersonation}
+              className="px-2.5 py-1 rounded-lg bg-white/80 text-slate-950 text-[10px] font-extrabold"
+            >
+              Exit
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Interactive Spotlight Walkthrough Overlay */}
+      {tourStep !== null && TOUR_STEPS[tourStep] && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-end justify-center p-4 pb-24 pointer-events-auto">
+          <div
+            className={`w-full max-w-md rounded-2xl p-4 border-2 shadow-2xl space-y-2.5`}
+            style={{ backgroundColor: theme.surface, borderColor: theme.accent }}
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-extrabold" style={{ color: theme.accent }}>
+                {TOUR_STEPS[tourStep].title}
+              </p>
+              <button
+                type="button"
+                onClick={() => setTourStep(null)}
+                className={`text-[10px] font-bold ${mutedText} hover:underline`}
+              >
+                Skip
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed">{TOUR_STEPS[tourStep].body}</p>
+            <div className="flex items-center justify-between pt-1">
+              <button
+                type="button"
+                disabled={tourStep === 0}
+                onClick={() => {
+                  const prev = Math.max(0, tourStep - 1);
+                  setTourStep(prev);
+                  setTab(TOUR_STEPS[prev].tab);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border ${borderClass} disabled:opacity-40`}
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (tourStep >= TOUR_STEPS.length - 1) {
+                    setTourStep(null);
+                    showToast('Walkthrough complete!');
+                  } else {
+                    const next = tourStep + 1;
+                    setTourStep(next);
+                    setTab(TOUR_STEPS[next].tab);
+                  }
+                }}
+                className="px-4 py-1.5 rounded-xl text-[11px] font-extrabold"
+                style={{ backgroundColor: theme.accent, color: theme.accentText }}
+              >
+                {tourStep >= TOUR_STEPS.length - 1 ? 'Finish' : 'Next'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

@@ -69,3 +69,35 @@ create table if not exists public.ingredient_nutrition_cache (
   food_nutrients jsonb not null,
   updated_at timestamptz default now()
 );
+
+
+-- Admin helper locked to owner account (noahtboa@gmail.com)
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+as $$
+  select auth.uid() = '25d9f287-48e1-4e41-8f95-8ef2c2225cb9'::uuid;
+$$;
+
+drop policy if exists "Admin can view all workspaces" on public.user_workspaces;
+create policy "Admin can view all workspaces"
+  on public.user_workspaces for select using (public.is_admin());
+
+drop policy if exists "Admin can update all workspaces" on public.user_workspaces;
+create policy "Admin can update all workspaces"
+  on public.user_workspaces for update using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "Authors and admin can update community recipes" on public.community_recipes;
+create policy "Authors and admin can update community recipes"
+  on public.community_recipes for update
+  using (auth.uid() = author_id or public.is_admin())
+  with check (auth.uid() = author_id or public.is_admin());
+
+drop policy if exists "Authors can delete their own shared recipes" on public.community_recipes;
+drop policy if exists "Authors and admin can delete community recipes" on public.community_recipes;
+create policy "Authors and admin can delete community recipes"
+  on public.community_recipes for delete
+  using (auth.uid() = author_id or public.is_admin());
+
+grant update on public.community_recipes to authenticated;
