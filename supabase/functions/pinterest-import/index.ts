@@ -21,6 +21,56 @@ function parseServingsFromValue(val: unknown): number | null {
   return null;
 }
 
+function parseCaptionToRecipe(caption: string) {
+  const lines = (caption || '')
+    .split(/\r?\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const ingredients: string[] = [];
+  const instructions: string[] = [];
+  let title = '';
+  let section: 'auto' | 'ing' | 'inst' = 'auto';
+
+  const qtyUnitRegex = /^([\-•*]\s*)?(\d+|½|¼|¾|⅓|⅔|a\s+|an\s+)?\s*(cup|cups|tbsp|tablespoon|tablespoons|tsp|teaspoon|teaspoons|oz|ounce|ounces|lb|lbs|pound|pounds|g|gram|grams|ml|clove|cloves|can|cans|pkg|package|pinch|dash|slice|slices)?\b/i;
+
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/^#\S+\s*/g, '').trim();
+    if (!line || /^#/.test(rawLine)) continue;
+
+    if (/^ingredients?\s*[:\-]?$/i.test(line)) {
+      section = 'ing';
+      continue;
+    }
+    if (/^(instructions?|directions?|steps?|method|how to make)\s*[:\-]?$/i.test(line)) {
+      section = 'inst';
+      continue;
+    }
+
+    if (!title && line.length <= 80 && !/^\d+[\.\)]/.test(line) && !/^[\-•*]/.test(line)) {
+      title = line.replace(/[:\-]+$/, '').trim();
+      continue;
+    }
+
+    if (section === 'ing') {
+      ingredients.push(line.replace(/^[\-•*]\s*/, '').trim());
+    } else if (section === 'inst') {
+      instructions.push(line.replace(/^(\d+[\.\)]|[\-•*])\s*/, '').trim());
+    } else {
+      // Auto-detect
+      if (/^\d+[\.\)]\s+/.test(line) || line.length > 65) {
+        instructions.push(line.replace(/^\d+[\.\)]\s*/, '').trim());
+      } else if (/^[\-•*]\s*/.test(line) || (qtyUnitRegex.test(line) && /\d|½|¼|¾|⅓|⅔/.test(line))) {
+        ingredients.push(line.replace(/^[\-•*]\s*/, '').trim());
+      } else if (line.length > 12) {
+        instructions.push(line);
+      }
+    }
+  }
+
+  return { title, ingredients, instructions };
+}
+
 function findRecipeJsonLd(html: string): any | null {
   const regex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
   let match;
@@ -56,6 +106,32 @@ serve(async (req) => {
       });
     }
 
+    // 1. TikTok oEmbed API (free, no key required)
+    if (/tiktok\.com/i.test(targetUrl)) {
+      const oembedUrl = `https://www.tiktok.com/oembed?url=${encodeURIComponent(targetUrl)}`;
+      const ttRes = await fetch(oembedUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NeatListBot/1.0)' },
+      });
+      if (ttRes.ok) {
+        const data = await ttRes.json();
+        const caption = data?.title || '';
+        const parsed = parseCaptionToRecipe(caption);
+        return new Response(
+          JSON.stringify({
+            source: 'tiktok',
+            title: parsed.title || (data?.author_name ? `Recipe by @${data.author_name}` : 'TikTok Recipe'),
+            description: caption,
+            ingredients: parsed.ingredients,
+            instructions: parsed.instructions,
+            imageUrl: data?.thumbnail_url || '',
+            servings: 4,
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
+    // 2. Standard recipe blogs / Pinterest JSON-LD
     const res = await fetch(targetUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; NeatListBot/1.0; +https://neatlist.app)',

@@ -542,6 +542,43 @@ export default function App() {
   ];
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [captionMode, setCaptionMode] = useState(false);
+  const [rawCaptionText, setRawCaptionText] = useState('');
+
+  const parsePastedCaption = () => {
+    const lines = (rawCaptionText || '')
+      .split(/\r?\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const ings = [];
+    const steps = [];
+    let title = '';
+    let sec = 'auto';
+    for (const raw of lines) {
+      const line = raw.replace(/^#\S+\s*/g, '').trim();
+      if (!line || /^#/.test(raw)) continue;
+      if (/^ingredients?\s*[:\-]?$/i.test(line)) { sec = 'ing'; continue; }
+      if (/^(instructions?|directions?|steps?|method|how to make)\s*[:\-]?$/i.test(line)) { sec = 'inst'; continue; }
+      if (!title && line.length <= 80 && !/^\d+[\.\)]/.test(line) && !/^[\-•*]/.test(line)) {
+        title = line.replace(/[:\-]+$/, '').trim();
+        continue;
+      }
+      if (sec === 'ing') ings.push(line.replace(/^[\-•*]\s*/, '').trim());
+      else if (sec === 'inst') steps.push(line.replace(/^(\d+[\.\)]|[\-•*])\s*/, '').trim());
+      else if (/^\d+[\.\)]\s+/.test(line) || line.length > 65) steps.push(line.replace(/^\d+[\.\)]\s*/, '').trim());
+      else if (/^[\-•*]\s*/.test(line) || /\d|½|¼|¾|⅓|⅔/.test(line)) ings.push(line.replace(/^[\-•*]\s*/, '').trim());
+      else if (line.length > 12) steps.push(line);
+    }
+    setPinForm((p) => ({
+      ...p,
+      title: title || p.title || 'TikTok Recipe',
+      rawIngredients: ings.join('\n'),
+      instructionsText: steps.join('\n'),
+    }));
+    setCaptionMode(false);
+    setRawCaptionText('');
+    showToast(`Parsed ${ings.length} ingredients & ${steps.length} steps from caption!`);
+  };
   const [walkthroughStep, setWalkthroughStep] = useState(0);
   const [walkthroughOpen, setWalkthroughOpen] = useState(() => {
     try {
@@ -3718,7 +3755,7 @@ export default function App() {
             <div className="flex gap-2">
               <input
                 type="url"
-                placeholder="Paste any recipe URL (blog, Pinterest, etc.)..."
+                placeholder="Paste any recipe URL (blog, Pinterest, TikTok, etc.)..."
                 value={pinForm.pinUrl}
                 onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
                 className={`flex-1 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
