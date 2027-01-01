@@ -145,6 +145,7 @@ export default function App() {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
   const [authEmail, setAuthEmail] = useState('');
+  const [authFirstName, setAuthFirstName] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
@@ -869,10 +870,17 @@ export default function App() {
     setAuthLoading(true);
     try {
       if (authMode === 'signup') {
+        const trimmedName = authFirstName.trim();
         const { error } = await supabase.auth.signUp({
           email: authEmail.trim(),
           password: authPassword,
-          options: { emailRedirectTo: window.location.href },
+          options: {
+            emailRedirectTo: window.location.href,
+            data: {
+              first_name: trimmedName,
+              display_name: trimmedName,
+            },
+          },
         });
         if (error) throw error;
         showToast('Account created! Check your email to confirm (or log in).');
@@ -887,6 +895,7 @@ export default function App() {
         setAuthModalOpen(false);
       }
       setAuthPassword('');
+      setAuthFirstName('');
     } catch (err) {
       setAuthError(err.message || 'Authentication failed.');
     } finally {
@@ -894,7 +903,7 @@ export default function App() {
     }
   };
 
-  const handleWelcomeAuth = async ({ mode, email, password }) => {
+  const handleWelcomeAuth = async ({ mode, firstName, email, password }) => {
     if (!supabase) throw new Error('Cloud sync is not configured.');
     if (mode === 'signup') {
       const { data, error } = await supabase.auth.signUp({
@@ -1885,12 +1894,11 @@ export default function App() {
         <div className="max-w-lg mx-auto">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <div
-                className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-sm shadow-lg shrink-0"
-                style={{ backgroundColor: theme.accent, color: theme.accentText }}
-              >
-                N
-              </div>
+              <img
+                src="./icon-192.png"
+                alt="NeatList"
+                className="w-8 h-8 rounded-xl object-cover shadow-lg shrink-0"
+              />
               <h1 className="text-base font-extrabold tracking-tight leading-none truncate">
                 NeatList
               </h1>
@@ -1911,7 +1919,8 @@ export default function App() {
                   <UserCheck className="w-3.5 h-3.5 shrink-0" />
                   <span className="max-w-[110px] truncate">
                     {user
-                      ? user.user_metadata?.display_name ||
+                      ? user.user_metadata?.first_name ||
+                        user.user_metadata?.display_name ||
                         user.user_metadata?.full_name ||
                         user.user_metadata?.name ||
                         (user.email ? user.email.split('@')[0] : 'Account')
@@ -3332,6 +3341,20 @@ export default function App() {
             {authError && (
               <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px]">
                 {authError}
+              </div>
+            )}
+
+            {authMode === 'signup' && (
+              <div>
+                <label className="block text-[11px] font-bold mb-1">First Name</label>
+                <input
+                  required
+                  type="text"
+                  value={authFirstName}
+                  onChange={(e) => setAuthFirstName(e.target.value)}
+                  placeholder="Your first name"
+                  className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                />
               </div>
             )}
 
