@@ -107,8 +107,21 @@ serve(async (req) => {
     }
 
     // 1. TikTok oEmbed API (free, no key required)
+    // First resolve shortened links like https://www.tiktok.com/t/ZTaYYt6gS/
     if (/tiktok\.com/i.test(targetUrl)) {
-      const oembedUrl = `https://www.tiktok.com/oembed?url=${encodeURIComponent(targetUrl)}`;
+      let resolvedUrl = targetUrl;
+      if (/tiktok\.com\/t\//i.test(targetUrl) || /vm\.tiktok\.com/i.test(targetUrl)) {
+        try {
+          const headRes = await fetch(targetUrl, {
+            redirect: 'follow',
+            headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NeatListBot/1.0)' },
+          });
+          if (headRes.url) resolvedUrl = headRes.url.split('?')[0];
+        } catch {
+          // keep original URL if redirect fails
+        }
+      }
+      const oembedUrl = `https://www.tiktok.com/oembed?url=${encodeURIComponent(resolvedUrl)}`;
       const ttRes = await fetch(oembedUrl, {
         headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NeatListBot/1.0)' },
       });

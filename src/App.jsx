@@ -3725,7 +3725,7 @@ export default function App() {
             className={`w-full max-w-md rounded-2xl p-4 border ${borderClass} space-y-3`}
             style={{ backgroundColor: theme.surface }}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-extrabold text-sm">NeatFetch — Import Any Recipe</h2>
                 <p className={`text-[11px] mt-0.5 ${mutedText}`}>
@@ -3734,7 +3734,7 @@ export default function App() {
                   your Recipe Book.
                 </p>
               </div>
-              <button type="button" onClick={() => setPinModalOpen(false)}>
+              <button type="button" onClick={() => setPinModalOpen(false)} className="p-1 rounded-lg hover:bg-slate-500/20 self-start shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
