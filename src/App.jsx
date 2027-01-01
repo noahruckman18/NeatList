@@ -547,39 +547,142 @@ export default function App() {
   const [importWarning, setImportWarning] = useState('');
 
   const parsePastedCaption = () => {
-    const lines = (rawCaptionText || '')
-      .split(/\r?\n+/)
-      .map((l) => l.trim())
-      .filter(Boolean);
+    const rawText = (rawCaptionText || '').replace(/\r\n/g, '\n').trim();
+    if (!rawText) {
+      showToast('Paste a recipe description or caption first.');
+      return;
+    }
+
+    // 1. Strip trailing hashtags
+    const cleanedText = rawText.replace(/\(#[^)]*\)/g, ' ').replace(/#\w+/g, ' ').trim();
+
+    // 2. Extract servings ("Makes 4 servings", "Serves 6", "Yield: 4")
+    let detectedServings = null;
+    const servMatch =
+      cleanedText.match(/\bmakes?\s+(\d+)\s*(?:servings?|bowls?|portions?)\b/i) ||
+      cleanedText.match(/\bserves?\s+(\d+)\b/i) ||
+      cleanedText.match(/\byields?\s*:?\s*(\d+)\b/i);
+    if (servMatch) detectedServings = Number(servMatch[1]) || null;
+
+    // 3. Extract macros ("705 Calories, 60g Protein, 56g Carbs, and 28g Fat")
+    const calMatch = cleanedText.match(/(\d+(?:\.\d+)?)\s*(?:calories?|kcal|cals?)\b/i);
+    const proMatch = cleanedText.match(/(\d+(?:\.\d+)?)\s*g?\s*protein\b/i);
+    const carbMatch = cleanedText.match(/(\d+(?:\.\d+)?)\s*g?\s*carbs?\b/i);
+    const fatMatch = cleanedText.match(/(\d+(?:\.\d+)?)\s*g?\s*fat\b/i);
+    const parsedMacros =
+      calMatch || proMatch || carbMatch || fatMatch
+        ? {
+            calories: calMatch ? Math.round(Number(calMatch[1])) : 0,
+            protein: proMatch ? Math.round(Number(proMatch[1])) : 0,
+            carbs: carbMatch ? Math.round(Number(carbMatch[1])) : 0,
+            fat: fatMatch ? Math.round(Number(fatMatch[1])) : 0,
+          }
+        : null;
+
+    // Helper: split comma-separated list while ignoring commas inside parentheses
+    const splitItems = (str) => {
+      const items = [];
+      let buf = '';
+      let depth = 0;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        if (ch === '(') depth++;
+        else if (ch === ')' && depth > 0) depth--;
+        if (ch === ',' && depth === 0) {
+          if (buf.trim()) items.push(buf.trim());
+          buf = '';
+        } else {
+          buf += ch;
+        }
+      }
+      if (buf.trim()) items.push(buf.trim());
+      return items
+        .map((item) => item.replace(/^and\s+/i, '').replace(/\.$/, '').trim())
+        .filter((item) => item && item.length > 1);
+    };
+
     const ings = [];
     const steps = [];
-    let title = '';
-    let sec = 'auto';
-    for (const raw of lines) {
-      const line = raw.replace(/^#\S+\s*/g, '').trim();
-      if (!line || /^#/.test(raw)) continue;
-      if (/^ingredients?\s*[:\-]?$/i.test(line)) { sec = 'ing'; continue; }
-      if (/^(instructions?|directions?|steps?|method|how to make)\s*[:\-]?$/i.test(line)) { sec = 'inst'; continue; }
-      if (!title && line.length <= 80 && !/^\d+[\.\)]/.test(line) && !/^[\-•*]/.test(line)) {
-        title = line.replace(/[:\-]+$/, '').trim();
-        continue;
+    const sectionTitles = [];
+
+    // 4. Detect prose "For the X, you'll need ..." blocks
+    const proseRegex = /For the\s+([^,:]+?),\s*(?:you(?:'ll| will)?\s+need|ingredients?)\s*[:\-]?\s*([\s\S]*?)(?=For the\s+|Macros\s+per\b|Nutrition\b|$)/gi;
+    let match;
+    while ((match = proseRegex.exec(cleanedText)) !== null) {
+      const secName = match[1].trim();
+      let body = match[2].trim();
+      if (secName) sectionTitles.push(secName);
+
+      // Pull out any parenthetical cooking tips/notes as instructions
+      body = body.replace(/\(([^)]{15,})\)/g, (_, tip) => {
+        steps.push(`${secName ? secName + ' tip: ' : ''}${tip.trim().replace(/\.$/, '')}.`);
+        return '';
+      });
+
+      const parts = splitItems(body);
+      for (const p of parts) {
+        ings.push(p);
       }
-      if (sec === 'ing') ings.push(line.replace(/^[\-•*]\s*/, '').trim());
-      else if (sec === 'inst') steps.push(line.replace(/^(\d+[\.\)]|[\-•*])\s*/, '').trim());
-      else if (/^\d+[\.\)]\s+/.test(line) || line.length > 65) steps.push(line.replace(/^\d+[\.\)]\s*/, '').trim());
-      else if (/^[\-•*]\s*/.test(line) || /\d|½|¼|¾|⅓|⅔/.test(line)) ings.push(line.replace(/^[\-•*]\s*/, '').trim());
-      else if (line.length > 12) steps.push(line);
     }
+
+    // 5. Fallback line-by-line parser if no "For the X, you'll need" blocks were found
+    let title = '';
+    if (sectionTitles.length > 0) {
+      if (sectionTitles.length === 1) title = sectionTitles[0];
+      else if (sectionTitles.length === 2) title = `${sectionTitles[0]} & ${sectionTitles[1]}`;
+      else title = `${sectionTitles.slice(0, 2).join(', ')} & ${sectionTitles[2]}`;
+      if (steps.length === 0) {
+        steps.push(
+          `Prepare each component separately (${sectionTitles.join(', ')}), then combine and serve.`
+        );
+      }
+    } else {
+      const lines = cleanedText
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      let sec = 'auto';
+      for (const line of lines) {
+        if (/^ingredients?\s*[:\-]?$/i.test(line)) { sec = 'ing'; continue; }
+        if (/^(instructions?|directions?|steps?|method|how to make)\s*[:\-]?$/i.test(line)) { sec = 'inst'; continue; }
+        if (!title && line.length <= 75 && !/^\d+[\.\)]/.test(line) && !/^[\-•*]/.test(line)) {
+          title = line.replace(/[:\-]+$/, '').trim();
+          continue;
+        }
+        if (sec === 'ing') ings.push(line.replace(/^[\-•*]\s*/, '').trim());
+        else if (sec === 'inst') steps.push(line.replace(/^(\d+[\.\)]|[\-•*])\s*/, '').trim());
+        else if (/^\d+[\.\)]\s+/.test(line) || line.length > 65) steps.push(line.replace(/^\d+[\.\)]\s*/, '').trim());
+        else if (/^[\-•*]\s*/.test(line) || /\d|½|¼|¾|⅓|⅔/.test(line)) ings.push(line.replace(/^[\-•*]\s*/, '').trim());
+        else if (line.length > 12) steps.push(line);
+      }
+    }
+
+    const macroNote = parsedMacros
+      ? `Macros per serving: ${parsedMacros.calories} cal • ${parsedMacros.protein}g P • ${parsedMacros.carbs}g C • ${parsedMacros.fat}g F`
+      : '';
+
     setPinForm((p) => ({
       ...p,
       title: title || p.title || 'TikTok Recipe',
+      servings: detectedServings || 4,
+      description: macroNote || p.description,
       rawIngredients: ings.join('\n'),
       instructionsText: steps.join('\n'),
+      parsedMacros: parsedMacros || p.parsedMacros || null,
     }));
+
     setCaptionMode(false);
-    setImportWarning('');
+    setImportWarning(
+      detectedServings
+        ? ''
+        : 'No serving count was detected in the caption — defaulted to 4 servings. Please adjust if needed.'
+    );
     setRawCaptionText('');
-    showToast(`Parsed ${ings.length} ingredients & ${steps.length} steps from caption!`);
+    showToast(
+      `Parsed ${ings.length} ingredients${parsedMacros ? ' + macros' : ''}${
+        detectedServings ? ` (${detectedServings} servings)` : ' (defaulted to 4 servings)'
+      }!`
+    );
   };
   const [walkthroughStep, setWalkthroughStep] = useState(0);
   const [walkthroughOpen, setWalkthroughOpen] = useState(() => {
@@ -3178,7 +3281,7 @@ export default function App() {
         <div onClick={(e) => { if (e.target === e.currentTarget) setAuthModalOpen(false); }} className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleAuthSubmit}
-            className={`w-full max-w-sm rounded-2xl p-5 border ${borderClass} space-y-3`}
+            className={`w-full max-w-sm max-h-[88vh] overflow-y-auto rounded-2xl p-5 border ${borderClass} space-y-3`}
             style={{ backgroundColor: theme.surface }}
           >
             <div className="flex items-center justify-between">
@@ -3291,7 +3394,7 @@ export default function App() {
       {budgetWarning && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div
-            className="w-full max-w-sm rounded-2xl p-5 border border-rose-500/40 space-y-3"
+            className="w-full max-w-sm max-h-[88vh] overflow-y-auto rounded-2xl p-5 border border-rose-500/40 space-y-3"
             style={{ backgroundColor: theme.surface }}
           >
             <div className="flex items-center gap-2 text-rose-400">
@@ -3775,7 +3878,7 @@ export default function App() {
         <div onClick={(e) => { if (e.target === e.currentTarget) setPinModalOpen(false); }} className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleImportPinterest}
-            className={`w-full max-w-md rounded-2xl p-4 border ${borderClass} space-y-3`}
+            className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-4 border ${borderClass} space-y-3`}
             style={{ backgroundColor: theme.surface }}
           >
             <div className="flex items-start justify-between gap-3">
@@ -4196,7 +4299,7 @@ export default function App() {
         return (
           <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
             <div
-              className={`w-full max-w-md rounded-2xl p-5 border ${borderClass} space-y-4`}
+              className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-5 border ${borderClass} space-y-4`}
               style={{ backgroundColor: theme.card }}
             >
               <div className="flex items-start justify-between gap-2">
