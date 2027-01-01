@@ -513,7 +513,8 @@ export default function App() {
     title: '',
     pinUrl: '',
     description: '',
-    targetDayIdx: 0,
+    folder: '',
+    newFolderName: '',
     mealType: 'Dinner',
     prepMinutes: 15,
     cookMinutes: 20,
@@ -825,6 +826,34 @@ export default function App() {
     } catch (err) {
       showToast(err.message || 'Could not push updates to Community.');
     }
+  };
+
+
+  const setMealSpecialStatus = (dayIdx, slot, statusType) => {
+    // statusType: 'leftovers' | 'fend'
+    const isLeftovers = statusType === 'leftovers';
+    const specialMeal = {
+      id: `special-${statusType}-${dayIdx}-${slot}`,
+      title: isLeftovers ? 'Use Leftovers' : 'Fend for Yourself',
+      mealType: slot,
+      isSpecial: true,
+      specialType: statusType,
+      prepMinutes: 0,
+      cookMinutes: 0,
+      servings: defaultServings,
+      baseServings: defaultServings,
+      estimatedCost: 0,
+      budgetFriendly: true,
+      ingredients: [],
+      instructions: [
+        isLeftovers
+          ? 'Enjoy leftovers from an earlier meal this week!'
+          : 'Everyone picks their own meal tonight.'
+      ],
+      tags: [isLeftovers ? 'Leftovers' : 'Flexible'],
+    };
+    commitMealToPlan(dayIdx, slot, specialMeal);
+    showToast(`Marked ${DAYS_OF_WEEK[dayIdx]} ${slot} as "${specialMeal.title}".`);
   };
 
   const updateCommunityRecipe = async (e) => {
@@ -1294,7 +1323,7 @@ export default function App() {
     const nextPlan = state.plan.map((d) => {
       if (d.locked) return d;
       const slots = getDaySlots(d);
-      const nextMeals = { Breakfast: null, Lunch: null, Dinner: null, Snack: null };
+      const nextMeals = { Breakfast: null, Lunch: null, Dinner: null, Snack: null, Dessert: null };
       slots.forEach((slot) => {
         const pool = state.recipes.filter((r) => {
           if (r.mealType !== slot) return false;
@@ -1391,20 +1420,36 @@ export default function App() {
         }
       });
     }
+    const chosenFolder =
+      pinForm.folder === '__NEW__'
+        ? (pinForm.newFolderName || '').trim() || 'Favorites'
+        : (pinForm.folder || 'Favorites');
+    newRecipe.folder = chosenFolder;
+    setState((prev) => ({
+      ...prev,
+      folders: prev.folders.includes(chosenFolder)
+        ? prev.folders
+        : [...prev.folders, chosenFolder],
+      recipes: prev.recipes.map((r) =>
+        r.id === newRecipe.id ? { ...r, folder: chosenFolder } : r
+      ),
+    }));
     setSharePinToCommunity(false);
-    commitMealToPlan(Number(pinForm.targetDayIdx), pinForm.mealType, newRecipe);
     setPinForm({
       title: '',
       pinUrl: '',
       description: '',
-      targetDayIdx: 0,
+      folder: '',
+      newFolderName: '',
       mealType: 'Dinner',
       prepMinutes: 15,
       cookMinutes: 20,
+      servings: 4,
       rawIngredients: '',
       instructionsText: '',
     });
     setPinModalOpen(false);
+    showToast(`Saved "${newRecipe.title}" to "${chosenFolder}" in Recipe Book!`);
   };
 
   const saveMember = (e) => {
@@ -3496,7 +3541,7 @@ export default function App() {
               className="w-full py-2.5 rounded-xl text-xs font-extrabold"
               style={{ backgroundColor: theme.accent, color: theme.accentText }}
             >
-              Save to Recipe Book &amp; Plan
+              Save to Recipe Book
             </button>
           </form>
         </div>

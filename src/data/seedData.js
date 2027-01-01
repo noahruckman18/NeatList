@@ -101,7 +101,7 @@ export const INITIAL_HOUSEHOLD = [
 
 export const DEFAULT_FOLDERS = ['Favorites', 'Pinterest', 'Dessert', 'High-Protein / Low-Carb', 'Toddler-Friendly', 'Quick Weeknights', 'Budget Meals'];
 export const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-export const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+export const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert'];
 
 export const RECIPE_POOL = [
   {
