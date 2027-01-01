@@ -2681,6 +2681,115 @@ export default function App() {
         {/* SETTINGS TAB */}
         {tab === 'settings' && (
           <div className="space-y-4">
+            {/* Guided Spotlight Walkthrough Card */}
+            <div
+              className={`rounded-2xl p-4 border ${borderClass} flex items-center justify-between gap-3`}
+              style={{ backgroundColor: theme.card }}
+            >
+              <div>
+                <p className="text-xs font-bold">App Walkthrough</p>
+                <p className={`text-[10px] ${mutedText}`}>
+                  Take a quick guided tour of Plan, NeatFetch, Community, Cart, and Family.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={startSpotlightTour}
+                className="shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold"
+                style={{ backgroundColor: theme.accent, color: theme.accentText }}
+              >
+                Replay Tour
+              </button>
+            </div>
+
+            {/* Admin Mode & Remote Support Panel (Visible only to noahtboa@gmail.com) */}
+            {isAdminAccount && (
+              <div
+                className={`rounded-2xl p-4 border space-y-3 ${
+                  adminMode ? 'border-amber-500/60' : borderClass
+                }`}
+                style={{ backgroundColor: theme.card }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold">Admin Mode</p>
+                    <p className={`text-[10px] ${mutedText}`}>
+                      Defaults to OFF so you can use NeatList as a regular user. Turn ON to edit/delete any Community recipe or inspect user workspaces.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !adminMode;
+                      setAdminMode(next);
+                      if (next) fetchAdminUsers();
+                      showToast(next ? 'Admin Mode enabled.' : 'Admin Mode disabled.');
+                    }}
+                    className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold border ${
+                      adminMode
+                        ? 'bg-amber-500 text-slate-950 border-amber-400'
+                        : `${borderClass} ${mutedText}`
+                    }`}
+                  >
+                    {adminMode ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+
+                {adminMode && (
+                  <div className="space-y-2 pt-2 border-t border-amber-500/20">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold text-amber-400">
+                        User Workspaces ({adminUsers.length})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={fetchAdminUsers}
+                        className="text-[10px] font-bold underline text-amber-300"
+                      >
+                        {adminLoading ? 'Loading…' : 'Refresh'}
+                      </button>
+                    </div>
+                    {adminUsers.length === 0 ? (
+                      <p className={`text-[10px] ${mutedText}`}>
+                        {adminLoading
+                          ? 'Fetching user workspaces…'
+                          : 'No workspaces loaded yet. Make sure you ran the is_admin() SQL policies in Supabase, then tap Refresh.'}
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                        {adminUsers.map((row) => (
+                          <div
+                            key={row.user_id}
+                            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${borderClass} text-[11px]`}
+                            style={{ backgroundColor: theme.surface }}
+                          >
+                            <div className="min-w-0">
+                              <p className="font-mono font-bold truncate">
+                                {row.user_id === ADMIN_USER_ID
+                                  ? 'You (noahtboa@gmail.com)'
+                                  : row.user_id}
+                              </p>
+                              <p className={`text-[9px] ${mutedText}`}>
+                                Updated: {row.updated_at ? new Date(row.updated_at).toLocaleString() : '—'}
+                              </p>
+                            </div>
+                            {row.user_id !== ADMIN_USER_ID && (
+                              <button
+                                type="button"
+                                onClick={() => startImpersonation(row)}
+                                className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold hover:bg-amber-500/30"
+                              >
+                                View as User
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <div
               className={`rounded-2xl p-4 border ${borderClass} space-y-2.5`}
               style={{ backgroundColor: theme.card }}
