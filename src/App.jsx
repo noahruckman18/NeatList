@@ -624,6 +624,34 @@ export default function App() {
     setTimeout(() => setToast(''), 2800);
   };
 
+  // Handle incoming Android Web Share Target (?share_url= / ?share_text= / ?share_title=)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sharedUrl = params.get('share_url') || '';
+    const sharedText = params.get('share_text') || '';
+    const sharedTitle = params.get('share_title') || '';
+    if (!sharedUrl && !sharedText && !sharedTitle) return;
+
+    const urlMatch = `${sharedUrl} ${sharedText}`.match(/https?:\/\/[^\s]+/i);
+    const extractedUrl = urlMatch ? urlMatch[0] : '';
+
+    setTab('book');
+    setPinModalOpen(true);
+    setPinForm((p) => ({
+      ...p,
+      title: sharedTitle || p.title,
+      pinUrl: extractedUrl || sharedUrl || p.pinUrl,
+      description: !extractedUrl && sharedText ? sharedText : p.description,
+    }));
+    if (!extractedUrl && sharedText) {
+      setCaptionMode(true);
+      setRawCaptionText(sharedText);
+    }
+
+    // Clean query params from address bar so refreshes don't reopen NeatFetch
+    window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+  }, []);
+
   // Global Escape key handler to close any open modal
   useEffect(() => {
     const handleEsc = (e) => {
