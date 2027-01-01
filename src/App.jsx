@@ -1269,14 +1269,29 @@ export default function App() {
       );
       if (!res.ok) throw new Error(`Import failed (${res.status})`);
       const data = await res.json();
-      const fetchedIngs =
-        Array.isArray(data.ingredients) && data.ingredients.length > 0
-          ? data.ingredients
-          : ['View link for recipe'];
-      const fetchedSteps =
-        Array.isArray(data.instructions) && data.instructions.length > 0
-          ? data.instructions
-          : ['View link for recipe'];
+      const hasIngs = Array.isArray(data.ingredients) && data.ingredients.length > 0;
+      const hasSteps = Array.isArray(data.instructions) && data.instructions.length > 0;
+      const isEmptyTikTok =
+        (data.source === 'tiktok' || /tiktok\.com/i.test(rawUrl)) &&
+        !String(data.description || '').trim() &&
+        !hasIngs &&
+        !hasSteps;
+
+      if (isEmptyTikTok) {
+        setCaptionMode(true);
+        setPinForm((p) => ({
+          ...p,
+          title: p.title || '',
+          description: p.description || '',
+          rawIngredients: '',
+          instructionsText: '',
+        }));
+        showToast("TikTok didn't share this video's caption automatically — paste it below to import!");
+        return;
+      }
+
+      const fetchedIngs = hasIngs ? data.ingredients : ['View link for recipe'];
+      const fetchedSteps = hasSteps ? data.instructions : ['View link for recipe'];
       const rawYield = data.servings ?? data.recipeYield ?? data.yield;
       const parsedServings = (() => {
         if (typeof rawYield === 'number' && rawYield > 0) return rawYield;
