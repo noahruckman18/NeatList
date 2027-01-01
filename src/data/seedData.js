@@ -68,7 +68,7 @@ export const THEME_PRESETS = [
     accent: '#8FA891',
     accentText: '#111512',
     light: false,
-  },,
+  },
   {
     id: 'espresso-oat',
     name: 'Espresso & Oat (Dark)',

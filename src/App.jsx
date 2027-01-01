@@ -3805,6 +3805,34 @@ export default function App() {
               </select>
               </div>
             </div>
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => setCaptionMode((v) => !v)}
+                className={`text-[10px] font-bold underline ${mutedText}`}
+              >
+                {captionMode ? 'Hide Caption Parser' : 'Paste TikTok / Instagram Caption Instead'}
+              </button>
+              {captionMode && (
+                <div className="space-y-1.5">
+                  <textarea
+                    rows={4}
+                    placeholder="Paste the full TikTok description or pinned comment here..."
+                    value={rawCaptionText}
+                    onChange={(e) => setRawCaptionText(e.target.value)}
+                    className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                  />
+                  <button
+                    type="button"
+                    onClick={parsePastedCaption}
+                    className="px-3 py-1.5 rounded-xl text-[11px] font-extrabold"
+                    style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                  >
+                    Parse Caption into Recipe
+                  </button>
+                </div>
+              )}
+            </div>
             <textarea
               rows={3}
               required
