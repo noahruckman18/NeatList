@@ -544,6 +544,7 @@ export default function App() {
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [captionMode, setCaptionMode] = useState(false);
   const [rawCaptionText, setRawCaptionText] = useState('');
+  const [importWarning, setImportWarning] = useState('');
 
   const parsePastedCaption = () => {
     const lines = (rawCaptionText || '')
@@ -576,6 +577,7 @@ export default function App() {
       instructionsText: steps.join('\n'),
     }));
     setCaptionMode(false);
+    setImportWarning('');
     setRawCaptionText('');
     showToast(`Parsed ${ings.length} ingredients & ${steps.length} steps from caption!`);
   };
@@ -1279,6 +1281,9 @@ export default function App() {
 
       if (isEmptyTikTok) {
         setCaptionMode(true);
+        setImportWarning(
+          "TikTok blocked automatic caption access for this video. Copy the description or pinned comment from TikTok, paste it in the box below, and tap 'Parse Caption into Recipe'."
+        );
         setPinForm((p) => ({
           ...p,
           title: p.title || '',
@@ -1286,9 +1291,10 @@ export default function App() {
           rawIngredients: '',
           instructionsText: '',
         }));
-        showToast("TikTok didn't share this video's caption automatically — paste it below to import!");
+        showToast("Couldn't auto-import from TikTok — paste the caption below.");
         return;
       }
+      setImportWarning('');
 
       const fetchedIngs = hasIngs ? data.ingredients : ['View link for recipe'];
       const fetchedSteps = hasSteps ? data.instructions : ['View link for recipe'];
@@ -1310,6 +1316,10 @@ export default function App() {
       showToast('NeatFetch pulled your recipe details!');
     } catch (err) {
       console.warn('NeatFetch failed:', err);
+      setCaptionMode(true);
+      setImportWarning(
+        "NeatFetch couldn't automatically pull recipe details from that link. Copy and paste the recipe text or video caption below, then tap 'Parse Caption into Recipe'."
+      );
       showToast('NeatFetch could not auto-fetch that link. Paste the details below instead.');
     }
   };
@@ -3848,6 +3858,25 @@ export default function App() {
               </select>
               </div>
             </div>
+            {importWarning && (
+              <div className="rounded-xl p-3 border border-amber-500/60 bg-amber-500/15 flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <div className="flex-1 text-[11px] leading-relaxed">
+                  <p className="font-extrabold text-amber-600 dark:text-amber-300">
+                    Auto-Import Unavailable
+                  </p>
+                  <p className={mutedText}>{importWarning}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setImportWarning('')}
+                  className="text-amber-500 hover:text-amber-400 shrink-0"
+                  aria-label="Dismiss notice"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             <div className="space-y-1.5">
               <button
                 type="button"
