@@ -4166,13 +4166,19 @@ export default function App() {
               />
               <span>Also share this recipe to the Community tab (opt-in)</span>
             </label>
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl text-xs font-extrabold"
-              style={{ backgroundColor: theme.accent, color: theme.accentText }}
+            </div>
+            <div
+              className={`sticky bottom-0 p-3 border-t ${borderClass} shrink-0`}
+              style={{ backgroundColor: theme.surface }}
             >
-              Save to Recipe Book
-            </button>
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl text-xs font-extrabold"
+                style={{ backgroundColor: theme.accent, color: theme.accentText }}
+              >
+                Save to Recipe Book
+              </button>
+            </div>
           </form>
         </div>
       )}
