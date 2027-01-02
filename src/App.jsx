@@ -566,6 +566,30 @@ export default function App() {
     }
   });
 
+  const setPreferredBrandImmediate = (itemName, brandName, product = null) => {
+    if (!itemName || !brandName) return;
+    setBrandUsage((prev) => {
+      const itemHist = { ...(prev[itemName] || {}) };
+      const entry = itemHist[brandName] || { count: 0 };
+      itemHist[brandName] = {
+        count: Math.max(2, (entry.count || 0) + 1),
+        upc: product?.upc || entry.upc || '',
+        size: product?.size || entry.size || '',
+        matchedTitle: product?.description || product?.matchedTitle || entry.matchedTitle || itemName,
+        price: product?.price ?? entry.price ?? null,
+        imageUrl: product?.imageUrl || entry.imageUrl || '',
+        isCustomDefault: true,
+      };
+      const next = { ...prev, [itemName]: itemHist };
+      try {
+        localStorage.setItem('neatlist_brand_usage', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   const recordBrandUsage = (itemName, brandName, product = null) => {
     if (!itemName || !brandName) return;
     setBrandUsage((prev) => {
@@ -614,9 +638,13 @@ export default function App() {
     showToast('Cleared learned brand preferences.');
   };
 
-  const saveKrogerBrandChoice = (itemName, product) => {
+  const saveKrogerBrandChoice = (itemName, product, forcePreferred = false) => {
     const bName = product.brand || 'Kroger';
-    recordBrandUsage(itemName, bName, product);
+    if (forcePreferred) {
+      setPreferredBrandImmediate(itemName, bName, product);
+    } else {
+      recordBrandUsage(itemName, bName, product);
+    }
     setKrogerBrandMap((prev) => {
       const next = {
         ...prev,
@@ -638,7 +666,7 @@ export default function App() {
     });
   };
 
-  const openChangeBrandModal = async (itemName, quantity = 1, customQuery = null) => {
+  const openChangeBrandModal = async (itemName, quantity = 1, customQuery = null, isCustom = false) => {
     const queryStr = (customQuery !== null ? customQuery : itemName).trim();
     const existing = krogerBrandMap[itemName];
     setBrandPickerItem({
@@ -646,6 +674,7 @@ export default function App() {
       quantity,
       currentBrand: existing?.brand || '',
       currentUpc: existing?.upc || '',
+      isCustom: Boolean(isCustom || customCartItems.some((c) => c.name === itemName)),
     });
     setBrandSearchQuery(queryStr);
     setBrandOptions([]);
@@ -690,7 +719,7 @@ export default function App() {
   const selectStoreBrandOption = async (option) => {
     if (!brandPickerItem) return;
     const itemName = brandPickerItem.name;
-    saveKrogerBrandChoice(itemName, option);
+    saveKrogerBrandChoice(itemName, option, Boolean(brandPickerItem.isCustom));
     setBrandPickerItem(null);
 
     if (state.krogerConnected && option.upc) {
@@ -771,7 +800,7 @@ export default function App() {
     triggerHaptic();
     showToast(`Added "${label}" to Cart.`);
     if (state.krogerConnected) {
-      openChangeBrandModal(label, 1);
+      openChangeBrandModal(label, 1, null, true);
     }
   };
   const removeCustomCartItem = (id) => {
