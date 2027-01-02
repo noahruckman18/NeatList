@@ -558,12 +558,70 @@ export default function App() {
   const [brandSearchQuery, setBrandSearchQuery] = useState('');
   const [brandLoading, setBrandLoading] = useState(false);
 
+  const [brandUsage, setBrandUsage] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('neatlist_brand_usage') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  const recordBrandUsage = (itemName, brandName, product = null) => {
+    if (!itemName || !brandName) return;
+    setBrandUsage((prev) => {
+      const itemHist = { ...(prev[itemName] || {}) };
+      const entry = itemHist[brandName] || { count: 0 };
+      itemHist[brandName] = {
+        count: (entry.count || 0) + 1,
+        upc: product?.upc || entry.upc || '',
+        size: product?.size || entry.size || '',
+        matchedTitle: product?.description || product?.matchedTitle || entry.matchedTitle || itemName,
+        price: product?.price ?? entry.price ?? null,
+        imageUrl: product?.imageUrl || entry.imageUrl || '',
+      };
+      const next = { ...prev, [itemName]: itemHist };
+      try {
+        localStorage.setItem('neatlist_brand_usage', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const getPreferredBrand = (itemName) => {
+    const hist = brandUsage[itemName];
+    if (!hist) return null;
+    let bestBrand = null;
+    let bestData = null;
+    for (const [bName, data] of Object.entries(hist)) {
+      const cnt = data?.count || 0;
+      if (cnt >= 2 && (!bestData || cnt > (bestData.count || 0))) {
+        bestBrand = bName;
+        bestData = data;
+      }
+    }
+    return bestBrand ? { brand: bestBrand, ...bestData } : null;
+  };
+
+  const resetLearnedBrands = () => {
+    setBrandUsage({});
+    try {
+      localStorage.removeItem('neatlist_brand_usage');
+    } catch {
+      // ignore
+    }
+    showToast('Cleared learned brand preferences.');
+  };
+
   const saveKrogerBrandChoice = (itemName, product) => {
+    const bName = product.brand || 'Kroger';
+    recordBrandUsage(itemName, bName, product);
     setKrogerBrandMap((prev) => {
       const next = {
         ...prev,
         [itemName]: {
-          brand: product.brand || 'Kroger',
+          brand: bName,
           matchedTitle: product.description || itemName,
           upc: product.upc,
           size: product.size || '',
@@ -3148,7 +3206,7 @@ export default function App() {
                           </p>
                           <div className="flex items-center gap-1.5 flex-wrap mt-1">
                             <span
-                              className="text-[9px] font-bold px-2 py-0.5 rounded-full border"
+                              className="text-[9px] font-bold px-2 py-0.5 rounded-full border inline-flex items-center gap-1"
                               style={{
                                 borderColor: krogerBrandMap[item.name]
                                   ? theme.accent
@@ -3156,9 +3214,20 @@ export default function App() {
                                 color: krogerBrandMap[item.name] ? theme.accent : undefined,
                               }}
                             >
-                              Brand:{' '}
-                              {krogerBrandMap[item.name]?.brand ||
-                                (state.krogerConnected ? 'Kroger' : state.walmartConnected ? 'Great Value' : 'Kroger')}
+                              {krogerBrandMap[item.name] && <span>✓</span>}
+                              <span>
+                                Brand:{' '}
+                                {krogerBrandMap[item.name]?.brand ||
+                                  getPreferredBrand(item.name)?.brand ||
+                                  (state.krogerConnected ? 'Kroger' : state.walmartConnected ? 'Great Value' : 'Kroger')}
+                              </span>
+                              <span className="opacity-70 font-normal">
+                                {getPreferredBrand(item.name)
+                                  ? '• ★ Preferred'
+                                  : krogerBrandMap[item.name]
+                                    ? '• Matched'
+                                    : '• Default'}
+                              </span>
                             </span>
                             {krogerBrandMap[item.name]?.size && (
                               <span className={`text-[9px] ${mutedText}`}>
@@ -3344,6 +3413,26 @@ export default function App() {
                 </div>
               </form>
             )}
+
+            {/* Learned Brand Preferences Card */}
+            <div
+              className={`rounded-2xl p-4 border ${borderClass} flex items-center justify-between gap-3`}
+              style={{ backgroundColor: theme.card }}
+            >
+              <div>
+                <p className="text-xs font-bold">Learned Brand Preferences</p>
+                <p className={`text-[10px] ${mutedText}`}>
+                  Brands used 2+ times automatically become your ★ Preferred default for future carts.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={resetLearnedBrands}
+                className="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold border border-rose-500/40 text-rose-400 hover:bg-rose-500/10"
+              >
+                Reset
+              </button>
+            </div>
 
             {/* Guided Spotlight Walkthrough Card */}
             <div
@@ -4898,13 +4987,25 @@ export default function App() {
                       </p>
                       <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                         <span
-                          className="text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full border inline-flex items-center gap-1"
                           style={{
                             borderColor: chosen ? theme.accent : 'rgba(148,163,184,0.35)',
                             color: chosen ? theme.accent : undefined,
                           }}
                         >
-                          {chosen?.brand || (state.krogerConnected ? 'Kroger' : state.walmartConnected ? 'Great Value' : 'Kroger')}
+                          <span>{chosen ? '✓' : ''}</span>
+                          <span>
+                            {chosen?.brand ||
+                              getPreferredBrand(item.name)?.brand ||
+                              (state.krogerConnected ? 'Kroger' : state.walmartConnected ? 'Great Value' : 'Kroger')}
+                          </span>
+                          <span className="opacity-70 font-normal">
+                            {getPreferredBrand(item.name)
+                              ? '• ★ Preferred'
+                              : chosen
+                                ? '• Matched'
+                                : '• Default'}
+                          </span>
                         </span>
                         {chosen?.size && (
                           <span className={`text-[10px] ${mutedText}`}>{chosen.size}</span>
@@ -4976,6 +5077,7 @@ export default function App() {
                         const next = { ...prev };
                         for (const m of data.matched) {
                           if (m.originalName && m.brand) {
+                            recordBrandUsage(m.originalName, m.brand, m);
                             next[m.originalName] = {
                               brand: m.brand,
                               matchedTitle: m.matchedTitle || m.originalName,
