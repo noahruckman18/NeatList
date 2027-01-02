@@ -727,6 +727,99 @@ export default function App() {
     showToast(`Saved ${option.brand} for "${itemName}"!`);
   };
   const [quickFilter, setQuickFilter] = useState('all'); // 'all' | 'highProtein' | 'under30' | 'favorites'
+  const triggerHaptic = () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10);
+    } catch {
+      // ignore
+    }
+  };
+  const [pantryOpen, setPantryOpen] = useState(false);
+  const [customCartInput, setCustomCartInput] = useState('');
+  const [customCartItems, setCustomCartItems] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('neatlist_custom_cart') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const addCustomCartItem = (e) => {
+    e?.preventDefault?.();
+    const label = customCartInput.trim();
+    if (!label) return;
+    const entry = {
+      id: `custom-${Date.now()}`,
+      name: label,
+      aisle: 'Other',
+      count: 1,
+      quantity: 1,
+      price: 0,
+      storeBrandPrice: 0,
+      snapEligible: false,
+      isCustom: true,
+    };
+    setCustomCartItems((prev) => {
+      const next = [entry, ...prev];
+      try {
+        localStorage.setItem('neatlist_custom_cart', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    setCustomCartInput('');
+    triggerHaptic();
+    showToast(`Added "${label}" to Cart.`);
+  };
+  const removeCustomCartItem = (id) => {
+    setCustomCartItems((prev) => {
+      const next = prev.filter((x) => x.id !== id);
+      try {
+        localStorage.setItem('neatlist_custom_cart', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+  const [favoriteIds, setFavoriteIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('neatlist_favorite_ids') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const toggleFavoriteRecipe = (id) => {
+    setFavoriteIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try {
+        localStorage.setItem('neatlist_favorite_ids', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    triggerHaptic();
+  };
+  const repeatLastWeekPlan = () => {
+    try {
+      const saved = localStorage.getItem('neatlist_last_week_plan');
+      if (!saved) {
+        localStorage.setItem('neatlist_last_week_plan', JSON.stringify(state.mealPlan || state.plan || {}));
+        showToast('Saved this week as your template! Tap again next week to repeat it.');
+        return;
+      }
+      const parsed = JSON.parse(saved);
+      setState((prev) => ({
+        ...prev,
+        ...(prev.mealPlan !== undefined ? { mealPlan: parsed } : {}),
+        ...(prev.plan !== undefined ? { plan: parsed } : {}),
+      }));
+      showToast('Repeated your saved weekly meal plan!');
+    } catch {
+      showToast('Could not load saved weekly plan.');
+    }
+  };
   const [pantryItems, setPantryItems] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('neatlist_pantry_items') || '{}');
@@ -1107,6 +1200,14 @@ export default function App() {
         .maybeSingle();
 
       if (!error && data?.data && Object.keys(data.data).length > 0) {
+        if (data.data.krogerBrandMap && typeof data.data.krogerBrandMap === 'object') {
+          setKrogerBrandMap(data.data.krogerBrandMap);
+          try { localStorage.setItem('neatlist_kroger_brands', JSON.stringify(data.data.krogerBrandMap)); } catch {}
+        }
+        if (data.data.brandUsage && typeof data.data.brandUsage === 'object') {
+          setBrandUsage(data.data.brandUsage);
+          try { localStorage.setItem('neatlist_brand_usage', JSON.stringify(data.data.brandUsage)); } catch {}
+        }
         setState((prev) => backfillRecipeMacros({ ...prev, ...data.data }));
         showToast('Synced your saved account data!');
       }
@@ -1125,7 +1226,7 @@ export default function App() {
         await supabase.from('user_workspaces').upsert(
           {
             user_id: user.id,
-            data: { ...state, userEmail: user.email || '', userName: state.household?.[0]?.name || '' },
+            data: { ...state, krogerBrandMap, brandUsage, userEmail: user.email || '', userName: state.household?.[0]?.name || '' },
             updated_at: new Date().toISOString(),
           },
           { onConflict: 'user_id' }
@@ -2157,9 +2258,14 @@ export default function App() {
         r.title.toLowerCase().includes(q) ||
         r.mealType.toLowerCase().includes(q) ||
         (r.ingredients || []).some((i) => i.name.toLowerCase().includes(q));
-      return matchFolder && matchSearch;
+      const matchQuick =
+        quickFilter === 'all' ||
+        (quickFilter === 'highProtein' && (r.macros?.protein || r.protein || 0) >= 30) ||
+        (quickFilter === 'under30' && ((r.prepMinutes || 0) + (r.cookMinutes || 0)) <= 30) ||
+        (quickFilter === 'favorites' && favoriteIds.includes(r.id));
+      return matchFolder && matchSearch && matchQuick;
     });
-  }, [state.recipes, selectedFolder, bookSearch]);
+  }, [state.recipes, selectedFolder, bookSearch, quickFilter, favoriteIds]);
 
   const matchingCatalogIngs = useMemo(() => {
     const q = ingredientSearch.trim().toLowerCase();
@@ -2338,6 +2444,14 @@ export default function App() {
                   className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border ${borderClass}`}
                 >
                   Expand All
+                </button>
+                <button
+                  type="button"
+                  onClick={repeatLastWeekPlan}
+                  className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border ${borderClass}`}
+                  style={{ color: theme.accent }}
+                >
+                  Repeat Week
                 </button>
                 <button
                   onClick={() => setAllDaysExpanded(false)}
@@ -2714,6 +2828,35 @@ export default function App() {
                 placeholder="Search 50+ recipes or ingredients..."
                 className={`w-full pl-9 pr-3 py-2 rounded-xl border ${borderClass} text-xs ${inputBg}`}
               />
+            </div>
+
+            {/* Quick-Filter Chips */}
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'highProtein', label: 'High Protein (30g+)' },
+                { id: 'under30', label: 'Under 30 Min' },
+                { id: 'favorites', label: `Favorites (${favoriteIds.length})` },
+              ].map((chip) => {
+                const active = quickFilter === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setQuickFilter(chip.id)}
+                    className={`shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full border ${
+                      active ? 'border-transparent' : borderClass
+                    }`}
+                    style={
+                      active
+                        ? { backgroundColor: theme.accent, color: theme.accentText }
+                        : { backgroundColor: theme.card }
+                    }
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -3166,6 +3309,68 @@ export default function App() {
                 </p>
               )}
             </div>
+
+            {/* Quick Add Custom Item + Copy Grocery List */}
+            <form onSubmit={addCustomCartItem} className="flex gap-2">
+              <input
+                type="text"
+                value={customCartInput}
+                onChange={(e) => setCustomCartInput(e.target.value)}
+                placeholder="Add custom item (paper towels, coffee, snacks)..."
+                className={`flex-1 min-w-0 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+              <button
+                type="submit"
+                className="shrink-0 px-3 py-2 rounded-xl text-xs font-extrabold"
+                style={{ backgroundColor: theme.accent, color: theme.accentText }}
+              >
+                + Add
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const all = [...customCartItems, ...cartItems]
+                    .filter((i) => !pantryItems[i.name])
+                    .map((i) => (i.count > 1 ? `${i.count}x ${i.name}` : i.name));
+                  if (!all.length) {
+                    showToast('No items to copy.');
+                    return;
+                  }
+                  navigator.clipboard?.writeText(all.join('\n')).then(
+                    () => showToast(`Copied ${all.length} grocery items!`),
+                    () => showToast('Copy failed — allow clipboard access.')
+                  );
+                }}
+                className={`shrink-0 px-3 py-2 rounded-xl text-xs font-bold border ${borderClass}`}
+                title="Copy clean grocery list"
+              >
+                Copy List
+              </button>
+            </form>
+
+            {customCartItems.length > 0 && (
+              <div className="space-y-1.5">
+                <p className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                  Custom Items ({customCartItems.length})
+                </p>
+                {customCartItems.map((ci) => (
+                  <div
+                    key={ci.id}
+                    className={`rounded-xl px-3 py-2 border ${borderClass} flex items-center justify-between gap-2`}
+                    style={{ backgroundColor: theme.card }}
+                  >
+                    <span className="text-xs font-semibold truncate">{ci.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeCustomCartItem(ci.id)}
+                      className={`text-[10px] font-bold ${mutedText} hover:text-rose-400`}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {cartItems.length === 0 ? (
               <p className={`text-center text-xs py-6 ${mutedText}`}>
@@ -3984,17 +4189,63 @@ export default function App() {
               className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-4 border ${borderClass} space-y-4`}
               style={{ backgroundColor: theme.surface }}
             >
-              <button
-                type="button"
-                onClick={() => {
-                  setCookModeRecipe(recipe);
-                  setViewingRecipe(null);
-                }}
-                className="w-full py-2.5 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-sm"
-                style={{ backgroundColor: theme.accent, color: theme.accentText }}
-              >
-                Start Cooking (Cook Mode)
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCookModeRecipe(recipe);
+                    setViewingRecipe(null);
+                  }}
+                  className="flex-1 py-2.5 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-sm"
+                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                >
+                  Start Cooking (Cook Mode)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleFavoriteRecipe(recipe.id)}
+                  className={`px-3 py-2.5 rounded-xl text-xs font-bold border ${borderClass}`}
+                  style={
+                    favoriteIds.includes(recipe.id)
+                      ? { borderColor: theme.accent, color: theme.accent }
+                      : undefined
+                  }
+                  title="Toggle Favorite"
+                >
+                  {favoriteIds.includes(recipe.id) ? '★' : '☆'}
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className={mutedText}>Quick Scale Servings:</span>
+                <div className="flex gap-1">
+                  {[
+                    { label: '½x', mult: 0.5 },
+                    { label: '1x', mult: 1 },
+                    { label: '2x', mult: 2 },
+                  ].map((opt) => {
+                    const base = recipe.baseServings || recipe.servings || 4;
+                    const target = Math.max(1, Math.round(base * opt.mult));
+                    const active = servings === target;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => setViewingRecipe((v) => (v ? { ...v, servings: target } : v))}
+                        className={`px-2 py-0.5 rounded-lg font-bold border ${
+                          active ? 'border-transparent' : borderClass
+                        }`}
+                        style={
+                          active
+                            ? { backgroundColor: theme.accent, color: theme.accentText }
+                            : undefined
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: theme.accent }}>
