@@ -770,6 +770,9 @@ export default function App() {
     setCustomCartInput('');
     triggerHaptic();
     showToast(`Added "${label}" to Cart.`);
+    if (state.krogerConnected) {
+      openChangeBrandModal(label, 1);
+    }
   };
   const removeCustomCartItem = (id) => {
     setCustomCartItems((prev) => {
@@ -3176,7 +3179,7 @@ export default function App() {
                   className="w-full py-2.5 rounded-xl text-xs font-extrabold"
                   style={{ backgroundColor: theme.accent, color: theme.accentText }}
                 >
-                  Review &amp; Push {cartItems.length} Items to Kroger
+                  Review &amp; Push {cartItems.length + customCartItems.length} Items to Kroger
                 </button>
               )}
 
@@ -3353,22 +3356,60 @@ export default function App() {
                 <p className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
                   Custom Items ({customCartItems.length})
                 </p>
-                {customCartItems.map((ci) => (
-                  <div
-                    key={ci.id}
-                    className={`rounded-xl px-3 py-2 border ${borderClass} flex items-center justify-between gap-2`}
-                    style={{ backgroundColor: theme.card }}
-                  >
-                    <span className="text-xs font-semibold truncate">{ci.name}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeCustomCartItem(ci.id)}
-                      className={`text-[10px] font-bold ${mutedText} hover:text-rose-400`}
+                {customCartItems.map((ci) => {
+                  const chosen = krogerBrandMap[ci.name];
+                  const pref = getPreferredBrand(ci.name);
+                  return (
+                    <div
+                      key={ci.id}
+                      className={`rounded-xl p-2.5 border ${borderClass} flex items-center justify-between gap-2`}
+                      style={{ backgroundColor: theme.card }}
                     >
-                      Remove
-                    </button>
-                  </div>
-                ))}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold truncate">{ci.name}</p>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                          <span
+                            className="text-[9px] font-bold px-2 py-0.5 rounded-full border inline-flex items-center gap-1"
+                            style={{
+                              borderColor: chosen || pref ? theme.accent : 'rgba(148,163,184,0.35)',
+                              color: chosen || pref ? theme.accent : undefined,
+                            }}
+                          >
+                            {(chosen || pref) && <span>✓</span>}
+                            <span>
+                              {chosen?.brand ||
+                                pref?.brand ||
+                                (state.krogerConnected ? 'Kroger' : state.walmartConnected ? 'Great Value' : 'Kroger')}
+                            </span>
+                            <span className="opacity-70 font-normal">
+                              {pref ? '• ★ Preferred' : chosen ? '• Matched' : '• Default'}
+                            </span>
+                          </span>
+                          {chosen?.size && (
+                            <span className={`text-[9px] ${mutedText}`}>({chosen.size})</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openChangeBrandModal(ci.name, ci.quantity || 1)}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border ${borderClass}`}
+                          style={{ color: theme.accent }}
+                        >
+                          {chosen ? 'Change Brand' : 'Find Product'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeCustomCartItem(ci.id)}
+                          className={`text-[10px] font-bold ${mutedText} hover:text-rose-400 px-1`}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -5231,7 +5272,7 @@ export default function App() {
             </div>
 
             <div className="p-4 space-y-2 overflow-y-auto flex-1">
-              {cartItems.map((item) => {
+              {[...customCartItems, ...cartItems].map((item) => {
                 const chosen = krogerBrandMap[item.name];
                 return (
                   <div
@@ -5310,12 +5351,12 @@ export default function App() {
                         body: JSON.stringify({
                           accessToken: token,
                           storeId: state.krogerStoreId,
-                          items: cartItems.map((i) => {
+                          items: [...customCartItems, ...cartItems].map((i) => {
                             const itemName = i.name || i.ingredient || i.label;
                             return {
                               name: itemName,
                               quantity: i.quantity || 1,
-                              preferredUpc: krogerBrandMap[itemName]?.upc || undefined,
+                              preferredUpc: krogerBrandMap[itemName]?.upc || getPreferredBrand(itemName)?.upc || undefined,
                             };
                           }),
                         }),
