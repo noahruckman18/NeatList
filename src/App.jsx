@@ -731,6 +731,43 @@ export default function App() {
   ];
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pinModalMode, setPinModalMode] = useState('import'); // 'manual' | 'import'
+  const [confirmPushOpen, setConfirmPushOpen] = useState(false);
+
+  const normalizeIngredientsText = (raw = '') => {
+    const text = String(raw || '').trim();
+    if (!text) return '';
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const out = [];
+    for (const line of lines) {
+      const stripped = line.replace(/^[\-•*]\s+/, '').trim();
+      if (!stripped) continue;
+      if (stripped.includes(';') || (stripped.includes(',') && lines.length <= 2)) {
+        let buf = '';
+        let depth = 0;
+        for (let i = 0; i < stripped.length; i++) {
+          const ch = stripped[i];
+          if (ch === '(') depth++;
+          else if (ch === ')' && depth > 0) depth--;
+          if ((ch === ',' || ch === ';') && depth === 0) {
+            const item = buf.trim().replace(/^and\s+/i, '');
+            if (item) out.push(item);
+            buf = '';
+          } else {
+            buf += ch;
+          }
+        }
+        const tail = buf.trim().replace(/^and\s+/i, '');
+        if (tail) out.push(tail);
+      } else {
+        out.push(stripped);
+      }
+    }
+    return out
+      .map((item) => item.replace(/^[\-•*]\s+/, '').trim())
+      .filter(Boolean)
+      .join('\n');
+  };
   const [captionMode, setCaptionMode] = useState(false);
   const [rawCaptionText, setRawCaptionText] = useState('');
   const [importWarning, setImportWarning] = useState('');
@@ -1935,12 +1972,43 @@ export default function App() {
 
   const handleImportPinterest = (e) => {
     e.preventDefault();
-    if (!pinForm.rawIngredients.trim()) return;
+    const formattedIngs = normalizeIngredientsText(pinForm.rawIngredients);
+    if (!formattedIngs.trim()) return;
+    const manualMacros =
+      pinForm.cal || pinForm.protein || pinForm.carbs || pinForm.fat
+        ? {
+            calories: Number(pinForm.cal) || 0,
+            protein: Number(pinForm.protein) || 0,
+            carbs: Number(pinForm.carbs) || 0,
+            fat: Number(pinForm.fat) || 0,
+          }
+        : null;
+    const manualMicros =
+      pinForm.fiber || pinForm.sugar || pinForm.sodium || pinForm.potassium
+        ? {
+            fiber: Number(pinForm.fiber) || 0,
+            sugar: Number(pinForm.sugar) || 0,
+            sodium: Number(pinForm.sodium) || 0,
+            potassium: Number(pinForm.potassium) || 0,
+          }
+        : null;
+    const parsed = parsePinterestRecipe({ ...pinForm, rawIngredients: formattedIngs });
     const newRecipe = {
-      ...parsePinterestRecipe(pinForm),
+      ...parsed,
       description: (pinForm.description || '').trim(),
-      sourceUrl: (pinForm.pinUrl || '').trim(),
+      sourceUrl: pinModalMode === 'manual' ? '' : (pinForm.pinUrl || '').trim(),
       baseServings: Number(pinForm.servings) || 4,
+      ...(manualMacros
+        ? {
+            calories: manualMacros.calories,
+            protein: manualMacros.protein,
+            carbs: manualMacros.carbs,
+            fat: manualMacros.fat,
+            macros: manualMacros,
+            macrosVerified: true,
+          }
+        : {}),
+      ...(manualMicros ? { micronutrients: manualMicros } : {}),
     };
     setState((prev) => ({ ...prev, recipes: [newRecipe, ...prev.recipes] }));
     if (sharePinToCommunity) {
@@ -2536,6 +2604,7 @@ export default function App() {
                 onClick={() => {
                   setImportWarning('');
                   setCaptionMode(false);
+                  setPinModalMode('manual');
                   setPinForm({
                     title: '',
                     pinUrl: '',
@@ -2562,6 +2631,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setImportWarning('');
+                  setPinModalMode('import');
                   setPinModalOpen(true);
                 }}
                 className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border ${borderClass} text-xs font-extrabold hover:opacity-90`}
@@ -2892,6 +2962,17 @@ export default function App() {
                 </button>
               )}
               {state.krogerConnected && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmPushOpen(true)}
+                  className="w-full py-2.5 rounded-xl text-xs font-extrabold"
+                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                >
+                  Review &amp; Push {cartItems.length} Items to Kroger
+                </button>
+              )}
+
+              {false && state.krogerConnected && (
                 <button
                   onClick={async () => {
                     const token = await getValidKrogerToken();
@@ -4261,11 +4342,13 @@ export default function App() {
             <div className="p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="font-extrabold text-sm">Add or Import Recipe</h2>
+                <h2 className="font-extrabold text-sm">
+                  {pinModalMode === 'manual' ? 'Add New Recipe' : 'NeatFetch — Import Any Recipe'}
+                </h2>
                 <p className={`text-[11px] mt-0.5 ${mutedText}`}>
-                  Paste a link from any recipe website (blogs, Allrecipes, Pinterest, etc.) and tap
-                  Fetch — NeatFetch will pull the title, ingredients, and instructions straight into
-                  your Recipe Book.
+                  {pinModalMode === 'manual'
+                    ? 'Enter your recipe details, optional macros/micros, and ingredients (one per line).'
+                    : 'Paste a link from any recipe website (blogs, Allrecipes, Pinterest, TikTok, etc.) and tap Fetch.'}
                 </p>
               </div>
               <button type="button" onClick={() => setPinModalOpen(false)} className="p-1 rounded-lg hover:bg-slate-500/20 self-start shrink-0">
@@ -4286,22 +4369,24 @@ export default function App() {
               onChange={(e) => setPinForm((p) => ({ ...p, description: e.target.value }))}
               className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
             />
-            <div className="flex gap-2">
-              <input
-                type="url"
-                placeholder="Paste any recipe URL (blog, Pinterest, TikTok, etc.)..."
-                value={pinForm.pinUrl}
-                onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
-                className={`flex-1 min-w-0 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-              />
-              <button
-                type="button"
-                onClick={handleFetchPinterestUrl}
-                className="px-3 py-2 rounded-xl text-xs font-extrabold border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/15 shrink-0"
-              >
-                Fetch
-              </button>
-            </div>
+            {pinModalMode !== 'manual' && (
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  placeholder="Paste any recipe URL (blog, Pinterest, TikTok, etc.)..."
+                  value={pinForm.pinUrl}
+                  onChange={(e) => setPinForm((p) => ({ ...p, pinUrl: e.target.value }))}
+                  className={`flex-1 min-w-0 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                />
+                <button
+                  type="button"
+                  onClick={handleFetchPinterestUrl}
+                  className="px-3 py-2 rounded-xl text-xs font-extrabold border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/15 shrink-0"
+                >
+                  Fetch
+                </button>
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-2">
               <div>
                 <label className={`block text-[10px] font-bold mb-1 ${mutedText}`}>Original Servings</label>
@@ -4386,14 +4471,114 @@ export default function App() {
                 </div>
               )}
             </div>
-            <textarea
-              rows={3}
-              required
-              placeholder={"Ingredients (one per line):\n2 lb chicken breast\n1 jar alfredo sauce"}
-              value={pinForm.rawIngredients}
-              onChange={(e) => setPinForm((p) => ({ ...p, rawIngredients: e.target.value }))}
-              className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
-            />
+            <div className={`rounded-xl p-2.5 border ${borderClass} space-y-2`}>
+              <p className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                Optional Macros &amp; Micros (per serving)
+              </p>
+              <div className="grid grid-cols-4 gap-1.5">
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Cal"
+                  value={pinForm.cal || ''}
+                  onChange={(e) => setPinForm((p) => ({ ...p, cal: e.target.value }))}
+                  className={`w-full px-2 py-1.5 rounded-lg border ${borderClass} ${inputBg} text-[11px]`}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Pro (g)"
+                  value={pinForm.protein || ''}
+                  onChange={(e) => setPinForm((p) => ({ ...p, protein: e.target.value }))}
+                  className={`w-full px-2 py-1.5 rounded-lg border ${borderClass} ${inputBg} text-[11px]`}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Carbs (g)"
+                  value={pinForm.carbs || ''}
+                  onChange={(e) => setPinForm((p) => ({ ...p, carbs: e.target.value }))}
+                  className={`w-full px-2 py-1.5 rounded-lg border ${borderClass} ${inputBg} text-[11px]`}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Fat (g)"
+                  value={pinForm.fat || ''}
+                  onChange={(e) => setPinForm((p) => ({ ...p, fat: e.target.value }))}
+                  className={`w-full px-2 py-1.5 rounded-lg border ${borderClass} ${inputBg} text-[11px]`}
+                />
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Fiber (g)"
+                  value={pinForm.fiber || ''}
+                  onChange={(e) => setPinForm((p) => ({ ...p, fiber: e.target.value }))}
+                  className={`w-full px-2 py-1.5 rounded-lg border ${borderClass} ${inputBg} text-[11px]`}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Sugar (g)"
+                  value={pinForm.sugar || ''}
+                  onChange={(e) => setPinForm((p) => ({ ...p, sugar: e.target.value }))}
+                  className={`w-full px-2 py-1.5 rounded-lg border ${borderClass} ${inputBg} text-[11px]`}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Sodium (mg)"
+                  value={pinForm.sodium || ''}
+                  onChange={(e) => setPinForm((p) => ({ ...p, sodium: e.target.value }))}
+                  className={`w-full px-2 py-1.5 rounded-lg border ${borderClass} ${inputBg} text-[11px]`}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Potas. (mg)"
+                  value={pinForm.potassium || ''}
+                  onChange={(e) => setPinForm((p) => ({ ...p, potassium: e.target.value }))}
+                  className={`w-full px-2 py-1.5 rounded-lg border ${borderClass} ${inputBg} text-[11px]`}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <label className={`text-[10px] font-bold ${mutedText}`}>
+                  Ingredients (auto-formatted one per line)
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPinForm((p) => ({
+                      ...p,
+                      rawIngredients: normalizeIngredientsText(p.rawIngredients),
+                    }))
+                  }
+                  className="text-[10px] font-bold underline"
+                  style={{ color: theme.accent }}
+                >
+                  Format as List
+                </button>
+              </div>
+              <textarea
+                rows={4}
+                required
+                placeholder={'Ingredient 1\nIngredient 2\nIngredient 3'}
+                value={pinForm.rawIngredients}
+                onChange={(e) => setPinForm((p) => ({ ...p, rawIngredients: e.target.value }))}
+                onBlur={() =>
+                  setPinForm((p) => ({
+                    ...p,
+                    rawIngredients: normalizeIngredientsText(p.rawIngredients),
+                  }))
+                }
+                className={`w-full px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+              />
+            </div>
             <textarea
               rows={2}
               placeholder="Instructions (optional, one step per line)..."
@@ -4669,6 +4854,164 @@ export default function App() {
         mutedText={mutedText}
         onToast={showToast}
       />
+
+      {/* Confirm Kroger Cart Push Modal (Product & Brand Review) */}
+      {confirmPushOpen && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmPushOpen(false);
+          }}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            className={`w-full max-w-md max-h-[88vh] flex flex-col rounded-2xl border ${borderClass} shadow-2xl overflow-hidden`}
+            style={{ backgroundColor: theme.surface }}
+          >
+            <div className={`flex items-start justify-between gap-2 px-4 py-3 border-b ${borderClass} shrink-0`}>
+              <div>
+                <h2 className="font-extrabold text-sm">Confirm Kroger Cart Push</h2>
+                <p className={`text-[11px] mt-0.5 ${mutedText}`}>
+                  Review each item and brand before pushing to Kroger. Tap Change Brand to pick another store option.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmPushOpen(false)}
+                className="p-1 rounded-lg hover:bg-slate-500/20 shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-2 overflow-y-auto flex-1">
+              {cartItems.map((item) => {
+                const chosen = krogerBrandMap[item.name];
+                return (
+                  <div
+                    key={item.name}
+                    className={`rounded-xl p-2.5 border ${borderClass} flex items-center justify-between gap-2`}
+                    style={{ backgroundColor: theme.card }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold truncate">
+                        {item.name} {item.count > 1 ? `×${item.count}` : ''}
+                      </p>
+                      <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                        <span
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                          style={{
+                            borderColor: chosen ? theme.accent : 'rgba(148,163,184,0.35)',
+                            color: chosen ? theme.accent : undefined,
+                          }}
+                        >
+                          {chosen?.brand || (item.useStoreBrand ? 'Store Brand' : 'Auto-Match')}
+                        </span>
+                        {chosen?.size && (
+                          <span className={`text-[10px] ${mutedText}`}>{chosen.size}</span>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openChangeBrandModal(item.name, item.count || 1)}
+                      className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold border ${borderClass}`}
+                      style={{ color: theme.accent }}
+                    >
+                      Change Brand
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className={`p-3 border-t ${borderClass} flex gap-2 shrink-0`}>
+              <button
+                type="button"
+                onClick={() => setConfirmPushOpen(false)}
+                className={`flex-1 py-2.5 rounded-xl text-xs font-bold border ${borderClass}`}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setConfirmPushOpen(false);
+                  const token = await getValidKrogerToken();
+                  if (!token) {
+                    showToast('Kroger connection needs refresh. Reconnect in Settings.');
+                    return;
+                  }
+                  try {
+                    showToast('Matching ingredients & pushing to Kroger...');
+                    const res = await fetch(
+                      'https://qsudzimahgzeamahewkw.supabase.co/functions/v1/kroger-cart-push',
+                      {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          accessToken: token,
+                          storeId: state.krogerStoreId,
+                          items: cartItems.map((i) => {
+                            const itemName = i.name || i.ingredient || i.label;
+                            return {
+                              name: itemName,
+                              quantity: i.quantity || 1,
+                              preferredUpc: krogerBrandMap[itemName]?.upc || undefined,
+                            };
+                          }),
+                        }),
+                      }
+                    );
+                    const data = await res.json();
+                    if (!res.ok) {
+                      showToast(
+                        res.status === 401
+                          ? 'Kroger session expired. Reconnect in Settings.'
+                          : data.error || 'Could not push items to Kroger cart.'
+                      );
+                      return;
+                    }
+                    if (Array.isArray(data.matched)) {
+                      setKrogerBrandMap((prev) => {
+                        const next = { ...prev };
+                        for (const m of data.matched) {
+                          if (m.originalName && m.brand) {
+                            next[m.originalName] = {
+                              brand: m.brand,
+                              matchedTitle: m.matchedTitle || m.originalName,
+                              upc: m.upc,
+                              size: m.size || '',
+                              price: m.price ?? null,
+                              imageUrl: m.imageUrl || '',
+                            };
+                          }
+                        }
+                        try {
+                          localStorage.setItem('neatlist_kroger_brands', JSON.stringify(next));
+                        } catch {
+                          // ignore
+                        }
+                        return next;
+                      });
+                    }
+                    showToast(
+                      `Added ${data.added} items to your Kroger cart!` +
+                        (data.skipped?.length ? ` (${data.skipped.length} unmatched)` : '')
+                    );
+                  } catch (err) {
+                    console.error('Kroger cart push error:', err);
+                    showToast('Could not reach kroger-cart-push Edge Function.');
+                  }
+                }}
+                className="flex-1 py-2.5 rounded-xl text-xs font-extrabold"
+                style={{ backgroundColor: theme.accent, color: theme.accentText }}
+              >
+                Confirm &amp; Push
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* In-Store Brand Picker Modal */}
       {brandPickerItem && (
