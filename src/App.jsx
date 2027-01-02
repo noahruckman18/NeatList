@@ -55,6 +55,8 @@ import {
 } from './services/groceryAdapter';
 import { supabase } from './services/supabaseClient';
 import WelcomePage from './components/WelcomePage';
+import CookModeModal from './components/CookModeModal';
+import { groupItemsByAisle, formatRecipeShareText } from './utils/groceryHelpers';
 
 function TagInput({ label, tags, onChange, placeholder, borderClass, inputBg, accent, accentText }) {
   const [draft, setDraft] = useState('');
@@ -542,6 +544,26 @@ export default function App() {
   const [customRecipeName, setCustomRecipeName] = useState('');
 
   const [viewingRecipe, setViewingRecipe] = useState(null);
+  const [cookModeRecipe, setCookModeRecipe] = useState(null);
+  const [quickFilter, setQuickFilter] = useState('all'); // 'all' | 'highProtein' | 'under30' | 'favorites'
+  const [pantryItems, setPantryItems] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('neatlist_pantry_items') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const togglePantryItem = (key) => {
+    setPantryItems((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem('neatlist_pantry_items', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const [editingCommunityRecipe, setEditingCommunityRecipe] = useState(null);
   const ADMIN_USER_ID = '25d9f287-48e1-4e41-8f95-8ef2c2225cb9';
   const isAdminAccount = Boolean(user && user.id === ADMIN_USER_ID);
@@ -775,9 +797,14 @@ export default function App() {
   const borderClass = isLight ? 'border-slate-200' : 'border-white/10';
   const inputBg = isLight ? 'bg-white text-slate-900' : 'bg-[#0B1626] text-slate-100';
 
-  const showToast = (msg) => {
+  const [toastUndo, setToastUndo] = useState(null);
+  const showToast = (msg, onUndo = null) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 2800);
+    setToastUndo(() => (typeof onUndo === 'function' ? onUndo : null));
+    setTimeout(() => {
+      setToast('');
+      setToastUndo(null);
+    }, onUndo ? 5000 : 2800);
   };
 
   // Handle incoming Android Web Share Target (?share_url= / ?share_text= / ?share_title=)
@@ -3575,6 +3602,17 @@ export default function App() {
               className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl p-4 border ${borderClass} space-y-4`}
               style={{ backgroundColor: theme.surface }}
             >
+              <button
+                type="button"
+                onClick={() => {
+                  setCookModeRecipe(recipe);
+                  setViewingRecipe(null);
+                }}
+                className="w-full py-2.5 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-sm"
+                style={{ backgroundColor: theme.accent, color: theme.accentText }}
+              >
+                Start Cooking (Cook Mode)
+              </button>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: theme.accent }}>
@@ -4398,12 +4436,34 @@ export default function App() {
 
       {toast && (
         <div
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full text-xs font-bold shadow-lg z-40"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full text-xs font-bold shadow-lg z-40 flex items-center gap-2.5 max-w-[92vw]"
           style={{ backgroundColor: theme.accent, color: theme.accentText }}
         >
-          {toast}
+          <span className="truncate">{toast}</span>
+          {toastUndo && (
+            <button
+              type="button"
+              onClick={() => {
+                try { toastUndo(); } finally { setToast(''); setToastUndo(null); }
+              }}
+              className="px-2 py-0.5 rounded-full bg-black/20 hover:bg-black/30 text-[11px] font-extrabold shrink-0"
+            >
+              Undo
+            </button>
+          )}
         </div>
       )}
+
+      {/* Interactive Cook Mode Modal */}
+      <CookModeModal
+        recipe={cookModeRecipe}
+        open={Boolean(cookModeRecipe)}
+        onClose={() => setCookModeRecipe(null)}
+        theme={theme}
+        borderClass={borderClass}
+        mutedText={mutedText}
+        onToast={showToast}
+      />
 
       {/* First-Time Guided Walkthrough Tutorial */}
       {walkthroughOpen && (() => {
