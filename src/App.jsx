@@ -545,6 +545,128 @@ export default function App() {
 
   const [viewingRecipe, setViewingRecipe] = useState(null);
   const [cookModeRecipe, setCookModeRecipe] = useState(null);
+  const [krogerBrandMap, setKrogerBrandMap] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('neatlist_kroger_brands') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [brandPickerItem, setBrandPickerItem] = useState(null); // { name, quantity, currentBrand, currentUpc }
+  const [brandOptions, setBrandOptions] = useState([]);
+  const [brandSearchQuery, setBrandSearchQuery] = useState('');
+  const [brandLoading, setBrandLoading] = useState(false);
+
+  const saveKrogerBrandChoice = (itemName, product) => {
+    setKrogerBrandMap((prev) => {
+      const next = {
+        ...prev,
+        [itemName]: {
+          brand: product.brand || 'Kroger',
+          matchedTitle: product.description || itemName,
+          upc: product.upc,
+          size: product.size || '',
+          price: product.price ?? null,
+          imageUrl: product.imageUrl || '',
+        },
+      };
+      try {
+        localStorage.setItem('neatlist_kroger_brands', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const openChangeBrandModal = async (itemName, quantity = 1, customQuery = null) => {
+    const queryStr = (customQuery !== null ? customQuery : itemName).trim();
+    const existing = krogerBrandMap[itemName];
+    setBrandPickerItem({
+      name: itemName,
+      quantity,
+      currentBrand: existing?.brand || '',
+      currentUpc: existing?.upc || '',
+    });
+    setBrandSearchQuery(queryStr);
+    setBrandOptions([]);
+
+    if (!state.krogerConnected) {
+      showToast('Connect Kroger in Settings to browse live in-store brands.');
+      return;
+    }
+    const token = await getValidKrogerToken();
+    if (!token) {
+      showToast('Kroger session expired. Reconnect in Settings.');
+      return;
+    }
+    setBrandLoading(true);
+    try {
+      const res = await fetch(
+        'https://qsudzimahgzeamahewkw.supabase.co/functions/v1/kroger-cart-push',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: 'search',
+            accessToken: token,
+            storeId: state.krogerStoreId,
+            query: queryStr,
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Could not load store options.');
+      } else {
+        setBrandOptions(data.options || []);
+      }
+    } catch {
+      showToast('Could not search Kroger products.');
+    } finally {
+      setBrandLoading(false);
+    }
+  };
+
+  const selectStoreBrandOption = async (option) => {
+    if (!brandPickerItem) return;
+    const itemName = brandPickerItem.name;
+    saveKrogerBrandChoice(itemName, option);
+    setBrandPickerItem(null);
+
+    if (state.krogerConnected && option.upc) {
+      const token = await getValidKrogerToken();
+      if (token) {
+        try {
+          const res = await fetch(
+            'https://qsudzimahgzeamahewkw.supabase.co/functions/v1/kroger-cart-push',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                accessToken: token,
+                storeId: state.krogerStoreId,
+                items: [
+                  {
+                    name: itemName,
+                    quantity: brandPickerItem.quantity || 1,
+                    preferredUpc: option.upc,
+                  },
+                ],
+              }),
+            }
+          );
+          if (res.ok) {
+            showToast(`Switched "${itemName}" to ${option.brand} & added to Kroger cart!`);
+            return;
+          }
+        } catch {
+          // fall back to saved selection toast
+        }
+      }
+    }
+    showToast(`Saved ${option.brand} for "${itemName}"!`);
+  };
   const [quickFilter, setQuickFilter] = useState('all'); // 'all' | 'highProtein' | 'under30' | 'favorites'
   const [pantryItems, setPantryItems] = useState(() => {
     try {
@@ -2406,26 +2528,48 @@ export default function App() {
               </button>
             </div>
 
-            {/* NeatFetch — Import from any URL (Recipe Book only) */}
-            <button
-              type="button"
-              onClick={() => setPinModalOpen(true)}
-              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border ${borderClass} text-left hover:opacity-90`}
-              style={{ backgroundColor: theme.card }}
-            >
-              <div>
-                <p className="text-xs font-extrabold">NeatFetch — Import Recipe from URL</p>
-                <p className={`text-[10px] ${mutedText}`}>
-                  Paste a link from any recipe website to pull ingredients &amp; steps into My Book.
-                </p>
-              </div>
-              <span
-                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold"
+            {/* Add Recipe Manually OR Import via NeatFetch */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setImportWarning('');
+                  setCaptionMode(false);
+                  setPinForm({
+                    title: '',
+                    pinUrl: '',
+                    description: '',
+                    folder: selectedFolder !== 'All Recipes' ? selectedFolder : 'Favorites',
+                    newFolderName: '',
+                    mealType: 'Dinner',
+                    prepMinutes: 15,
+                    cookMinutes: 20,
+                    servings: 4,
+                    rawIngredients: '',
+                    instructionsText: '',
+                  });
+                  setPinModalOpen(true);
+                }}
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-extrabold shadow-sm hover:opacity-90"
                 style={{ backgroundColor: theme.accent, color: theme.accentText }}
               >
-                <Plus className="w-3 h-3" /> Fetch URL
-              </span>
-            </button>
+                <Plus className="w-4 h-4" />
+                <span>Add Recipe</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setImportWarning('');
+                  setPinModalOpen(true);
+                }}
+                className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border ${borderClass} text-xs font-extrabold hover:opacity-90`}
+                style={{ backgroundColor: theme.card }}
+              >
+                <Link2 className="w-3.5 h-3.5" style={{ color: theme.accent }} />
+                <span>Import URL / Text</span>
+              </button>
+            </div>
 
             <div className="relative">
               <Search className={`w-4 h-4 absolute left-3 top-2.5 ${mutedText}`} />
@@ -2528,16 +2672,18 @@ export default function App() {
                           className={`rounded-2xl p-3 border ${borderClass} space-y-2`}
                           style={{ backgroundColor: theme.card }}
                         >
-                          {recipe.imageUrl && (
-                <div className="w-full h-40 rounded-xl overflow-hidden -mt-1 mb-2 border" style={{ borderColor: theme.border }}>
-                  <img
-                    src={recipe.imageUrl}
-                    alt={recipe.title}
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                </div>
-              )}
+                          {r?.imageUrl && (
+                            <div
+                              className={`w-full h-40 rounded-xl overflow-hidden -mt-1 mb-2 border ${borderClass}`}
+                            >
+                              <img
+                                src={r.imageUrl}
+                                alt={r.title || 'Community recipe'}
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                              />
+                            </div>
+                          )}
               <div className="flex items-start justify-between gap-2">
                             <button
                               onClick={() =>
@@ -2762,10 +2908,14 @@ export default function App() {
                           body: JSON.stringify({
                             accessToken: token,
                             storeId: state.krogerStoreId,
-                            items: cartItems.map((i) => ({
-                              name: i.name || i.ingredient || i.label,
-                              quantity: i.quantity || 1,
-                            })),
+                            items: cartItems.map((i) => {
+                              const itemName = i.name || i.ingredient || i.label;
+                              return {
+                                name: itemName,
+                                quantity: i.quantity || 1,
+                                preferredUpc: krogerBrandMap[itemName]?.upc || undefined,
+                              };
+                            }),
                           }),
                         }
                       );
@@ -2777,6 +2927,29 @@ export default function App() {
                             : data.error || 'Could not push items to Kroger cart.'
                         );
                         return;
+                      }
+                      if (Array.isArray(data.matched)) {
+                        setKrogerBrandMap((prev) => {
+                          const next = { ...prev };
+                          for (const m of data.matched) {
+                            if (m.originalName && m.brand) {
+                              next[m.originalName] = {
+                                brand: m.brand,
+                                matchedTitle: m.matchedTitle || m.originalName,
+                                upc: m.upc,
+                                size: m.size || '',
+                                price: m.price ?? null,
+                                imageUrl: m.imageUrl || '',
+                              };
+                            }
+                          }
+                          try {
+                            localStorage.setItem('neatlist_kroger_brands', JSON.stringify(next));
+                          } catch {
+                            // ignore
+                          }
+                          return next;
+                        });
                       }
                       showToast(
                         `Added ${data.added} items to your Kroger cart!` +
@@ -2891,16 +3064,47 @@ export default function App() {
                             {item.aisle} • ${price.toFixed(2)} •{' '}
                             {item.snapEligible ? 'SNAP ✓' : 'Non-SNAP'}
                           </p>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                            <span
+                              className="text-[9px] font-bold px-2 py-0.5 rounded-full border"
+                              style={{
+                                borderColor: krogerBrandMap[item.name]
+                                  ? theme.accent
+                                  : 'rgba(148,163,184,0.35)',
+                                color: krogerBrandMap[item.name] ? theme.accent : undefined,
+                              }}
+                            >
+                              Brand:{' '}
+                              {krogerBrandMap[item.name]?.brand ||
+                                (item.useStoreBrand ? 'Store Brand' : 'Standard / Auto')}
+                            </span>
+                            {krogerBrandMap[item.name]?.size && (
+                              <span className={`text-[9px] ${mutedText}`}>
+                                ({krogerBrandMap[item.name].size})
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </button>
-                      <a
-                        href={getWalmartSearchUrl(item.name)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="p-2 rounded-xl bg-white/10 hover:bg-white/20"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openChangeBrandModal(item.name, item.count || 1)}
+                          className={`px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold border ${borderClass} hover:opacity-90`}
+                          style={{ color: theme.accent }}
+                          title="Browse other brands in store"
+                        >
+                          Change Brand
+                        </button>
+                        <a
+                          href={getWalmartSearchUrl(item.name)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-2 rounded-xl bg-white/10 hover:bg-white/20"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
                     </div>
                   );
                 })
@@ -4056,7 +4260,7 @@ export default function App() {
             <div className="p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="font-extrabold text-sm">NeatFetch — Import Any Recipe</h2>
+                <h2 className="font-extrabold text-sm">Add or Import Recipe</h2>
                 <p className={`text-[11px] mt-0.5 ${mutedText}`}>
                   Paste a link from any recipe website (blogs, Allrecipes, Pinterest, etc.) and tap
                   Fetch — NeatFetch will pull the title, ingredients, and instructions straight into
@@ -4464,6 +4668,139 @@ export default function App() {
         mutedText={mutedText}
         onToast={showToast}
       />
+
+      {/* In-Store Brand Picker Modal */}
+      {brandPickerItem && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setBrandPickerItem(null);
+          }}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            className={`w-full max-w-md max-h-[88vh] flex flex-col rounded-2xl border ${borderClass} shadow-2xl overflow-hidden`}
+            style={{ backgroundColor: theme.surface }}
+          >
+            <div className={`flex items-start justify-between gap-2 px-4 py-3 border-b ${borderClass} shrink-0`}>
+              <div className="min-w-0">
+                <h2 className="font-extrabold text-sm">Change Brand in Store</h2>
+                <p className={`text-[11px] truncate ${mutedText}`}>
+                  Item: <strong>{brandPickerItem.name}</strong>
+                  {brandPickerItem.currentBrand ? ` • Current: ${brandPickerItem.currentBrand}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBrandPickerItem(null)}
+                className="p-1 rounded-lg hover:bg-slate-500/20 shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3 overflow-y-auto flex-1">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  openChangeBrandModal(
+                    brandPickerItem.name,
+                    brandPickerItem.quantity,
+                    brandSearchQuery
+                  );
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  value={brandSearchQuery}
+                  onChange={(e) => setBrandSearchQuery(e.target.value)}
+                  placeholder="Search store brands..."
+                  className={`flex-1 min-w-0 px-3 py-2 rounded-xl border ${borderClass} ${inputBg} text-xs`}
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-2 rounded-xl text-xs font-extrabold shrink-0"
+                  style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                >
+                  Search
+                </button>
+              </form>
+
+              {!state.krogerConnected ? (
+                <div className={`rounded-xl p-3 border ${borderClass} text-xs space-y-1.5`}>
+                  <p className="font-bold">Kroger Not Connected</p>
+                  <p className={`text-[11px] ${mutedText}`}>
+                    Connect your Kroger account in <strong>Settings</strong> to browse real-time
+                    brands, sizes, and prices from your local store.
+                  </p>
+                </div>
+              ) : brandLoading ? (
+                <p className={`text-center text-xs py-6 ${mutedText}`}>
+                  Searching Kroger store inventory...
+                </p>
+              ) : brandOptions.length === 0 ? (
+                <p className={`text-center text-xs py-6 ${mutedText}`}>
+                  No matching store products found. Try a broader search term above.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {brandOptions.map((opt) => {
+                    const isSelected = brandPickerItem.currentUpc === opt.upc;
+                    return (
+                      <div
+                        key={opt.upc}
+                        className={`rounded-xl p-2.5 border ${
+                          isSelected ? 'border-emerald-500' : borderClass
+                        } flex items-center justify-between gap-2.5`}
+                        style={{ backgroundColor: theme.card }}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          {opt.imageUrl && (
+                            <img
+                              src={opt.imageUrl}
+                              alt={opt.description}
+                              className="w-11 h-11 rounded-lg object-contain bg-white p-1 shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className="text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+                                style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                              >
+                                {opt.brand}
+                              </span>
+                              {opt.price != null && (
+                                <span className="text-[11px] font-extrabold">
+                                  ${Number(opt.price).toFixed(2)}
+                                </span>
+                              )}
+                              {opt.size && (
+                                <span className={`text-[10px] ${mutedText}`}>{opt.size}</span>
+                              )}
+                            </div>
+                            <p className="text-xs font-semibold mt-1 leading-snug line-clamp-2">
+                              {opt.description}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => selectStoreBrandOption(opt)}
+                          className="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-extrabold"
+                          style={{ backgroundColor: theme.accent, color: theme.accentText }}
+                        >
+                          {isSelected ? 'Selected' : 'Select'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* First-Time Guided Walkthrough Tutorial */}
       {walkthroughOpen && (() => {
