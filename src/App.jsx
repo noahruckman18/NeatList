@@ -3158,7 +3158,7 @@ export default function App() {
                             >
                               Brand:{' '}
                               {krogerBrandMap[item.name]?.brand ||
-                                (item.useStoreBrand ? 'Store Brand' : 'Standard / Auto')}
+                                (state.krogerConnected ? 'Kroger' : state.walmartConnected ? 'Great Value' : 'Kroger')}
                             </span>
                             {krogerBrandMap[item.name]?.size && (
                               <span className={`text-[9px] ${mutedText}`}>
@@ -4904,7 +4904,7 @@ export default function App() {
                             color: chosen ? theme.accent : undefined,
                           }}
                         >
-                          {chosen?.brand || (item.useStoreBrand ? 'Store Brand' : 'Auto-Match')}
+                          {chosen?.brand || (state.krogerConnected ? 'Kroger' : state.walmartConnected ? 'Great Value' : 'Kroger')}
                         </span>
                         {chosen?.size && (
                           <span className={`text-[10px] ${mutedText}`}>{chosen.size}</span>
