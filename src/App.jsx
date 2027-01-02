@@ -1302,7 +1302,12 @@ export default function App() {
         .from('community_recipes')
         .insert({
           author_id: user.id,
-          author_label: user.email ? user.email.split('@')[0] : 'NeatList Member',
+          author_label:
+            user.user_metadata?.first_name ||
+            user.user_metadata?.display_name ||
+            user.user_metadata?.full_name ||
+            user.user_metadata?.name ||
+            (user.email ? user.email.split('@')[0] : 'NeatList Member'),
           title: recipe.title,
           meal_type: recipe.mealType || 'Dinner',
           prep_minutes: Number(recipe.prepMinutes || 15),
@@ -2950,35 +2955,37 @@ export default function App() {
                             <span>Push Update</span>
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (r.sharedToCommunity && r.communityId) {
-                              unshareRecipeFromCommunity(r);
-                            } else {
-                              publishRecipeToCommunity(r).then((cid) => {
-                                if (cid) {
-                                  setState((prev) => ({
-                                    ...prev,
-                                    recipes: prev.recipes.map((x) =>
-                                      x.id === r.id
-                                        ? { ...x, sharedToCommunity: true, communityId: cid }
-                                        : x
-                                    ),
-                                  }));
-                                }
-                              });
-                            }
-                          }}
-                          className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full border ${
-                            r.sharedToCommunity
-                              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                              : borderClass
-                          }`}
-                        >
-                          <Share2 className="w-3 h-3" />
-                          <span>{r.sharedToCommunity ? 'Shared (Opt Out)' : 'Share to Community'}</span>
-                        </button>
+                        {!RECIPE_POOL.some((builtIn) => builtIn.id === r.id) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (r.sharedToCommunity && r.communityId) {
+                                unshareRecipeFromCommunity(r);
+                              } else {
+                                publishRecipeToCommunity(r).then((cid) => {
+                                  if (cid) {
+                                    setState((prev) => ({
+                                      ...prev,
+                                      recipes: prev.recipes.map((x) =>
+                                        x.id === r.id
+                                          ? { ...x, sharedToCommunity: true, communityId: cid }
+                                          : x
+                                      ),
+                                    }));
+                                  }
+                                });
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full border ${
+                              r.sharedToCommunity
+                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                                : borderClass
+                            }`}
+                          >
+                            <Share2 className="w-3 h-3" />
+                            <span>{r.sharedToCommunity ? 'Shared (Opt Out)' : 'Share to Community'}</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
