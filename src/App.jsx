@@ -31,6 +31,7 @@ import {
   Globe,
   Share2,
   BookmarkPlus,
+  Link2,
 } from 'lucide-react';
 import {
   THEME_PRESETS,
